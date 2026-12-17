@@ -332,10 +332,12 @@ export default function SettingsScreen() {
               <Text style={styles.cardTitle}>Status das notificações</Text>
               <Text style={styles.cardSub}>
                 {permStatus === 'granted'
-                  ? 'Ativas para remédios, patches e chicletes'
-                  : permStatus === 'web'
-                    ? 'Disponível no aplicativo Android / iOS'
-                    : 'Permissão pendente no aparelho'}
+                  ? 'Ativas para remédios, patches e metas'
+                  : permStatus === 'denied'
+                    ? 'Bloqueadas no navegador — libere nas configurações do site'
+                    : permStatus === 'web'
+                      ? 'No iPhone, adicione à Tela de Início para ativar notificações'
+                      : 'Toque em Ativar para liberar os avisos'}
               </Text>
             </View>
             {permStatus !== 'web' ? (

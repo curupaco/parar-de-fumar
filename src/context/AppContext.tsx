@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { AppState, AppStateStatus } from 'react-native';
+import { AppState, AppStateStatus, Platform } from 'react-native';
 import {
   clearAppData,
   createDefaultAppData,
@@ -9,6 +9,7 @@ import {
 } from '@/services/storage';
 import {
   cancelAllAppNotifications,
+  checkWebDueNotifications,
   configureNotificationHandler,
   syncCigaretteNotification,
   syncMedicationNotifications,
@@ -163,6 +164,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     () => getAlternativeStatus(data.profile, data.alternativeLogs, now),
     [data.profile, data.alternativeLogs, now]
   );
+
+  // Trigger due web/PWA notifications while active
+  useEffect(() => {
+    if (!isLoaded || Platform.OS !== 'web') return;
+    checkWebDueNotifications(data, smokingStatus, now);
+  }, [isLoaded, data, smokingStatus, now]);
 
   const completeOnboarding = useCallback((updates: Partial<UserProfile>) => {
     const timestamp = Date.now();

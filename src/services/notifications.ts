@@ -1,8 +1,10 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
-import { SmokingStatus, SupportDoseLog, SupportItem, SupportType } from '@/types/app';
+import { AppData, SmokingStatus, SupportDoseLog, SupportItem, SupportType } from '@/types/app';
 import {
   BUPROPION_LATE_WARNING,
+  formatClockTime,
+  getLocalDateKey,
   getSupportItemStatus,
   isBupropionName,
   isLateHour,
@@ -13,9 +15,81 @@ const TAG_SUPPORT = 'support_reminders';
 const TAG_CIGARETTE = 'cigarette_ready';
 
 let handlerConfigured = false;
+let webSwRegistered = false;
+const firedWebKeys = new Set<string>();
+
+function isWebNotificationSupported(): boolean {
+  return (
+    Platform.OS === 'web' &&
+    typeof window !== 'undefined' &&
+    'Notification' in window
+  );
+}
+
+async function registerWebServiceWorker(): Promise<void> {
+  if (
+    Platform.OS !== 'web' ||
+    webSwRegistered ||
+    typeof navigator === 'undefined' ||
+    !('serviceWorker' in navigator)
+  ) {
+    return;
+  }
+  try {
+    await navigator.serviceWorker.register('/sw.js');
+    webSwRegistered = true;
+  } catch {
+    // Ignore on unsupported contexts (e.g. non-HTTPS localhost variants)
+  }
+}
+
+async function showWebNotification(
+  title: string,
+  body: string,
+  tag?: string
+): Promise<boolean> {
+  if (!isWebNotificationSupported() || Notification.permission !== 'granted') {
+    return false;
+  }
+
+  try {
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      await registerWebServiceWorker();
+      const reg = await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
+      ]);
+      if (reg && 'showNotification' in reg) {
+        await reg.showNotification(title, {
+          body,
+          icon: '/icon-192.png',
+          badge: '/icon-192.png',
+          tag,
+        });
+        return true;
+      }
+    }
+  } catch {
+    // Fallback to direct Notification constructor
+  }
+
+  try {
+    new Notification(title, {
+      body,
+      icon: '/icon-192.png',
+      tag,
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export async function configureNotificationHandler(): Promise<void> {
-  if (Platform.OS === 'web') return;
+  if (Platform.OS === 'web') {
+    await registerWebServiceWorker();
+    return;
+  }
 
   if (!handlerConfigured) {
     Notifications.setNotificationHandler({
@@ -43,8 +117,16 @@ export async function configureNotificationHandler(): Promise<void> {
   }
 }
 
-export async function getNotificationPermissionStatus(): Promise<'granted' | 'denied' | 'undetermined' | 'web'> {
-  if (Platform.OS === 'web') return 'web';
+export async function getNotificationPermissionStatus(): Promise<
+  'granted' | 'denied' | 'undetermined' | 'web'
+> {
+  if (Platform.OS === 'web') {
+    if (!isWebNotificationSupported()) return 'web';
+    const perm = Notification.permission;
+    if (perm === 'granted') return 'granted';
+    if (perm === 'denied') return 'denied';
+    return 'undetermined';
+  }
   try {
     const perms = await Notifications.getPermissionsAsync();
     if (perms.granted) return 'granted';
@@ -56,7 +138,16 @@ export async function getNotificationPermissionStatus(): Promise<'granted' | 'de
 }
 
 export async function requestNotificationPermissions(): Promise<boolean> {
-  if (Platform.OS === 'web') return false;
+  if (Platform.OS === 'web') {
+    if (!isWebNotificationSupported()) return false;
+    try {
+      await registerWebServiceWorker();
+      const result = await Notification.requestPermission();
+      return result === 'granted';
+    } catch {
+      return false;
+    }
+  }
   try {
     await configureNotificationHandler();
     const existing = await Notifications.getPermissionsAsync();
@@ -81,7 +172,12 @@ async function cancelByTag(tag: string): Promise<void> {
   }
 }
 
+export function clearFiredWebNotifications(): void {
+  firedWebKeys.clear();
+}
+
 export async function cancelAllAppNotifications(): Promise<void> {
+  clearFiredWebNotifications();
   await Promise.all([cancelByTag(TAG_SUPPORT), cancelByTag(TAG_CIGARETTE)]);
 }
 
@@ -210,8 +306,92 @@ export async function syncCigaretteNotification(
   }
 }
 
+export function checkWebDueNotifications(
+  data: AppData,
+  smokingStatus: SmokingStatus,
+  now: number
+): void {
+  if (!isWebNotificationSupported() || Notification.permission !== 'granted') {
+    return;
+  }
+
+  const dateKey = getLocalDateKey(now);
+  const currentHHMM = formatClockTime(now);
+  const currentHour = new Date(now).getHours();
+
+  for (const item of data.supportItems) {
+    if (!item.reminderEnabled || item.scheduleType === 'as_needed') continue;
+
+    const title = `${getSupportActionVerb(item.type)}: ${item.name}`;
+    const baseBody = item.dosage
+      ? `Dosagem: ${item.dosage}. Abra o app para registrar quando usar.`
+      : 'Abra o app para registrar quando usar.';
+    const isBup = isBupropionName(item.name);
+
+    if (item.scheduleType === 'fixed_times') {
+      if (item.fixedTimes.includes(currentHHMM)) {
+        const key = `med:${item.id}:${dateKey}:${currentHHMM}`;
+        if (!firedWebKeys.has(key)) {
+          firedWebKeys.add(key);
+          const body =
+            isBup && currentHour >= 18
+              ? `⚠️ ${BUPROPION_LATE_WARNING}`
+              : baseBody;
+          void showWebNotification(title, body, key);
+        }
+      }
+    } else {
+      const status = getSupportItemStatus(item, data.supportDoseLogs, now);
+      if (
+        status.nextDueAt &&
+        now >= status.nextDueAt &&
+        now - status.nextDueAt < 120_000
+      ) {
+        const key = `med:${item.id}:int:${status.nextDueAt}`;
+        if (!firedWebKeys.has(key)) {
+          firedWebKeys.add(key);
+          const body =
+            isBup && isLateHour(status.nextDueAt)
+              ? `⚠️ ${BUPROPION_LATE_WARNING}`
+              : baseBody;
+          void showWebNotification(title, body, key);
+        }
+      }
+    }
+  }
+
+  if (
+    data.profile.notifyOnCigaretteReady &&
+    smokingStatus.canSmoke &&
+    smokingStatus.reason === 'ready' &&
+    smokingStatus.lastSmokeAt &&
+    now - smokingStatus.nextAllowedAt >= 0 &&
+    now - smokingStatus.nextAllowedAt < 120_000
+  ) {
+    const key = `cig:${smokingStatus.lastSmokeAt}`;
+    if (!firedWebKeys.has(key)) {
+      firedWebKeys.add(key);
+      void showWebNotification(
+        'Intervalo concluído',
+        'Seu botão ficou verde. Se quiser pular este cigarro, seu corpo agradece!',
+        key
+      );
+    }
+  }
+}
+
 export async function sendTestNotification(): Promise<boolean> {
-  if (Platform.OS === 'web') return false;
+  if (Platform.OS === 'web') {
+    const granted = await requestNotificationPermissions();
+    if (!granted) return false;
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    return showWebNotification(
+      'Lembretes ativados! 💚',
+      'Você receberá seus avisos de remédios, patches e metas por aqui.',
+      'test_notif'
+    );
+  }
+
   try {
     const granted = await requestNotificationPermissions();
     if (!granted) return false;
