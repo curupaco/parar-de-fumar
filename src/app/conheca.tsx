@@ -22,7 +22,7 @@ const PILLARS = [
   {
     num: '01',
     title: 'Redução gradual com intervalo real',
-    desc: 'Você informa quantas horas fica acordado e sua meta diária. O app divide o tempo e mostra verde quando pode fumar — e vermelho com contagem regressiva quando ainda não é a hora.',
+    desc: 'Você informa quantas horas fica acordado e sua meta diária. O app divide o tempo e mostra verde quando pode fumar — e vermelho com contagem regressiva quando ainda não é a hora, com opção de receber aviso no celular assim que ficar verde, mesmo com a tela apagada.',
     icon: 'time' as const,
     color: COLORS.greenLight,
   },
@@ -62,8 +62,8 @@ const EXTRA_FEATURES = [
   },
   {
     emoji: '📊',
-    title: 'Gatilhos e Horários Críticos',
-    desc: 'Descubra se sua vontade aperta mais com café, estresse ou em certo período do dia.',
+    title: 'Gatilhos, Horários e Histórico',
+    desc: 'Descubra seus horários críticos, compartilhe sua evolução e gerencie ou apague registros quando precisar.',
   },
   {
     emoji: '🔥',
@@ -77,8 +77,8 @@ const EXTRA_FEATURES = [
   },
   {
     emoji: '💾',
-    title: 'Backup offline e registro retroativo',
-    desc: 'Esqueceu de marcar antes? Ajuste com 1 toque. Trocou de celular? Exporte o backup.',
+    title: 'Backup .json e registro retroativo',
+    desc: 'Esqueceu de marcar antes? Ajuste com 1 toque. Trocou de celular? Exporte e restaure o backup direto no navegador.',
   },
 ];
 
@@ -93,15 +93,15 @@ const FAQS = [
   },
   {
     q: 'Onde ficam salvos os meus dados?',
-    a: 'Todos os seus registros ficam salvos localmente apenas no seu próprio aparelho/navegador. Nada é enviado para servidores externos.',
+    a: 'Todo o seu histórico, metas e configurações ficam salvos localmente apenas no seu aparelho/navegador. Se você optar por ativar os avisos em segundo plano, apenas o lembrete agendado é enviado de forma anônima para o seu navegador.',
   },
   {
     q: 'E se eu trocar de celular ou limpar o navegador?',
     a: 'Na aba Ajustes existe a opção "Exportar backup (.json)". Você salva o arquivo onde preferir e pode restaurar todo o seu histórico com 1 clique.',
   },
   {
-    q: 'As notificações funcionam no celular?',
-    a: 'Sim! Em Ajustes → Notificações você pode ativar os lembretes de remédios, patches e metas direto no navegador ou no app instalado na tela inicial.',
+    q: 'As notificações funcionam mesmo com a tela apagada?',
+    a: 'Sim! O PWA usa Web Push real em segundo plano: tanto os lembretes de remédios e patches quanto a opção "Avisar quando ficar verde" chegam no celular mesmo com o app fechado ou a tela bloqueada (no iPhone, instale na Tela de Início). Em Ajustes → Notificações há um botão de teste em 5 segundos para você conferir.',
   },
   {
     q: 'O aplicativo substitui acompanhamento médico?',
@@ -195,7 +195,8 @@ export default function LandingPage() {
               <View style={styles.trustRow}>
                 <Text style={styles.trustItem}>🔒 Dados só no seu aparelho</Text>
                 <Text style={styles.trustItem}>🚫 Zero propagandas</Text>
-                <Text style={styles.trustItem}>📱 Android & iPhone</Text>
+                <Text style={styles.trustItem}>📱 PWA Android & iPhone</Text>
+                <Text style={styles.trustItem}>🔔 Avisos com tela apagada</Text>
               </View>
             </View>
 
@@ -279,8 +280,11 @@ export default function LandingPage() {
 
           {/* How to Install */}
           <View style={styles.sectionBlock}>
-            <Text style={styles.sectionEyebrow}>INSTALAÇÃO GRATUITA</Text>
+            <Text style={styles.sectionEyebrow}>INSTALAÇÃO GRATUITA (PWA)</Text>
             <Text style={styles.sectionTitle}>Use como aplicativo no seu celular</Text>
+            <Text style={styles.sectionSub}>
+              Sem precisar baixar APK ou passar por loja de aplicativos. Ao instalar na tela inicial, você ganha tela cheia, vibração tátil e avisos em segundo plano mesmo com a tela apagada.
+            </Text>
 
             <View style={[styles.grid2, isDesktop && styles.grid2Desktop]}>
               <View style={[styles.installCard, isDesktop && styles.pillarCardDesktop]}>
@@ -300,7 +304,7 @@ export default function LandingPage() {
                 </View>
                 <Text style={styles.installStep}>1. Abra o link do app no Safari</Text>
                 <Text style={styles.installStep}>2. Toque no botão Compartilhar (quadrado com seta)</Text>
-                <Text style={styles.installStep}>3. Escolha &quot;Adicionar à Tela de Início&quot;</Text>
+                <Text style={styles.installStep}>3. Escolha &quot;Adicionar à Tela de Início&quot; (necessário no iOS 16.4+ para notificações)</Text>
               </View>
             </View>
           </View>
@@ -570,6 +574,12 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
     fontSize: 26,
     fontWeight: '900',
+    marginTop: -8,
+  },
+  sectionSub: {
+    color: COLORS.textSecondary,
+    fontSize: 15,
+    lineHeight: 22,
     marginTop: -8,
   },
   grid2: {
