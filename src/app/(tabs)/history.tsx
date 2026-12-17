@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
+import { ConfirmModal } from '@/components/ConfirmModal';
 import { WeeklyBarChart } from '@/components/WeeklyBarChart';
+import { lightTap } from '@/services/haptics';
 import { getAchievements } from '@/constants/achievements';
 import { getSavingsEquivalent } from '@/constants/health';
 import { COLORS, RADII, SPACING } from '@/constants/theme';
@@ -48,6 +50,8 @@ export default function HistoryScreen() {
   } = useApp();
 
   const [filter, setFilter] = useState<HistoryFilter>('all');
+  const [pendingDelete, setPendingDelete] = useState<TimelineEntry | null>(null);
+  const [shareNotice, setShareNotice] = useState<{ title: string; message: string } | null>(null);
 
   const financial = useMemo(
     () => getFinancialStats(data.profile, data.cigaretteLogs, now),
@@ -101,8 +105,29 @@ export default function HistoryScreen() {
     if (health.elapsedMinutes >= 20) {
       lines.push(`• ${formatDurationCompact(health.elapsedMinutes)} sem fumaça agora!`);
     }
+    const text = lines.join('\n');
+    if (Platform.OS === 'web') {
+      try {
+        if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+          await navigator.share({ text });
+          return;
+        }
+        if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(text);
+          setShareNotice({
+            title: 'Resumo copiado!',
+            message: 'Sua evolução foi copiada para a área de transferência. Agora é só colar onde quiser.',
+          });
+          return;
+        }
+      } catch {
+        // User cancelled or clipboard unavailable
+      }
+      setShareNotice({ title: 'Sua evolução', message: text });
+      return;
+    }
     try {
-      await Share.share({ message: lines.join('\n') });
+      await Share.share({ message: text });
     } catch {
       // User cancelled or sharing unavailable
     }
@@ -252,28 +277,22 @@ export default function HistoryScreen() {
   ]);
 
   const handleDeleteEntry = (entry: TimelineEntry) => {
-    Alert.alert(
-      'Remover registro?',
-      `Deseja apagar "${entry.title}" do histórico?`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Apagar',
-          style: 'destructive',
-          onPress: () => {
-            if (entry.kind === 'on_time' || entry.kind === 'slip') {
-              deleteCigaretteLog(entry.id);
-            } else if (entry.kind === 'alt_on_time' || entry.kind === 'alt_slip') {
-              deleteAlternativeLog(entry.id);
-            } else if (entry.kind === 'resistance') {
-              deleteResistanceLog(entry.id);
-            } else {
-              deleteSupportDoseLog(entry.id);
-            }
-          },
-        },
-      ]
-    );
+    void lightTap();
+    setPendingDelete(entry);
+  };
+
+  const confirmDeleteEntry = () => {
+    if (!pendingDelete) return;
+    if (pendingDelete.kind === 'on_time' || pendingDelete.kind === 'slip') {
+      deleteCigaretteLog(pendingDelete.id);
+    } else if (pendingDelete.kind === 'alt_on_time' || pendingDelete.kind === 'alt_slip') {
+      deleteAlternativeLog(pendingDelete.id);
+    } else if (pendingDelete.kind === 'resistance') {
+      deleteResistanceLog(pendingDelete.id);
+    } else {
+      deleteSupportDoseLog(pendingDelete.id);
+    }
+    setPendingDelete(null);
   };
 
   return (
@@ -623,6 +642,30 @@ export default function HistoryScreen() {
           ))
         )}
       </ScrollView>
+
+      <ConfirmModal
+        visible={pendingDelete !== null}
+        title="Remover registro?"
+        message={
+          pendingDelete
+            ? `Deseja apagar "${pendingDelete.title}" do histórico?`
+            : ''
+        }
+        confirmLabel="Apagar"
+        destructive
+        onConfirm={confirmDeleteEntry}
+        onCancel={() => setPendingDelete(null)}
+      />
+
+      <ConfirmModal
+        visible={shareNotice !== null}
+        title={shareNotice?.title ?? ''}
+        message={shareNotice?.message ?? ''}
+        confirmLabel="Fechar"
+        cancelLabel={null}
+        onConfirm={() => setShareNotice(null)}
+        onCancel={() => setShareNotice(null)}
+      />
     </SafeAreaView>
   );
 }

@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -231,23 +230,18 @@ function SupportItemForm({
     onClose();
   };
 
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+
   const handleConfirmDelete = () => {
     if (!editingItem || !onDelete) return;
-    Alert.alert(
-      'Excluir item?',
-      `Deseja remover "${editingItem.name}" do seu Apoio?`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Excluir',
-          style: 'destructive',
-          onPress: () => {
-            onDelete(editingItem.id);
-            onClose();
-          },
-        },
-      ]
-    );
+    if (!confirmingDelete) {
+      void lightTap();
+      setConfirmingDelete(true);
+      return;
+    }
+    onDelete(editingItem.id);
+    setConfirmingDelete(false);
+    onClose();
   };
 
   return (
@@ -662,10 +656,32 @@ function SupportItemForm({
             </Pressable>
 
             {editingItem && onDelete ? (
-              <Pressable onPress={handleConfirmDelete} style={styles.deleteBtn}>
-                <Ionicons name="trash-outline" size={16} color={COLORS.redLight} />
-                <Text style={styles.deleteBtnText}>Excluir este item</Text>
-              </Pressable>
+              confirmingDelete ? (
+                <View style={styles.confirmDeleteBox}>
+                  <Text style={styles.confirmDeleteTitle}>
+                    Excluir &quot;{editingItem.name}&quot; do seu Apoio?
+                  </Text>
+                  <View style={styles.confirmDeleteActions}>
+                    <Pressable
+                      onPress={() => setConfirmingDelete(false)}
+                      style={[styles.confirmDeleteBtn, styles.cancelDeleteBtn]}
+                    >
+                      <Text style={styles.cancelDeleteText}>Cancelar</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={handleConfirmDelete}
+                      style={[styles.confirmDeleteBtn, styles.doDeleteBtn]}
+                    >
+                      <Text style={styles.doDeleteText}>Confirmar exclusão</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ) : (
+                <Pressable onPress={handleConfirmDelete} style={styles.deleteBtn}>
+                  <Ionicons name="trash-outline" size={16} color={COLORS.redLight} />
+                  <Text style={styles.deleteBtnText}>Excluir este item</Text>
+                </Pressable>
+              )
             ) : null}
           </ScrollView>
         </View>
@@ -1023,6 +1039,48 @@ const styles = StyleSheet.create({
   deleteBtnText: {
     color: COLORS.redLight,
     fontSize: 14,
+    fontWeight: '700',
+  },
+  confirmDeleteBox: {
+    backgroundColor: COLORS.redSoft,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.35)',
+    padding: SPACING.md,
+    gap: SPACING.sm,
+  },
+  confirmDeleteTitle: {
+    color: COLORS.textPrimary,
+    fontSize: 13.5,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  confirmDeleteActions: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+  },
+  confirmDeleteBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: RADII.md,
+    alignItems: 'center',
+  },
+  cancelDeleteBtn: {
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  doDeleteBtn: {
+    backgroundColor: COLORS.red,
+  },
+  cancelDeleteText: {
+    color: COLORS.textPrimary,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  doDeleteText: {
+    color: '#FFFFFF',
+    fontSize: 13,
     fontWeight: '700',
   },
 });

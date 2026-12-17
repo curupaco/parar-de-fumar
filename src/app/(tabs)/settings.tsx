@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
+import { ConfirmModal } from '@/components/ConfirmModal';
 import { StepperField } from '@/components/StepperField';
 import { COLORS, RADII, SPACING } from '@/constants/theme';
 import { useApp } from '@/context/AppContext';
@@ -31,6 +31,14 @@ export default function SettingsScreen() {
 
   const [editingPrice, setEditingPrice] = useState<string | null>(null);
   const [permStatus, setPermStatus] = useState<'granted' | 'denied' | 'undetermined' | 'web'>('undetermined');
+  const [dialog, setDialog] = useState<{
+    title: string;
+    message: string;
+    confirmLabel?: string;
+    cancelLabel?: string | null;
+    destructive?: boolean;
+    onConfirm?: () => void;
+  } | null>(null);
 
   useEffect(() => {
     void getNotificationPermissionStatus().then(setPermStatus);
@@ -61,10 +69,12 @@ export default function SettingsScreen() {
     if (granted) {
       await sendTestNotification();
     } else {
-      Alert.alert(
-        'Permissão necessária',
-        'Ative as notificações nas configurações do sistema para receber seus lembretes.'
-      );
+      setDialog({
+        title: 'Permissão necessária',
+        message: 'Ative as notificações nas configurações do sistema para receber seus lembretes.',
+        confirmLabel: 'Entendi',
+        cancelLabel: null,
+      });
     }
   };
 
@@ -82,14 +92,21 @@ export default function SettingsScreen() {
     try {
       const result = await exportBackupFile(data);
       if (result === 'web_unsupported') {
-        Alert.alert(
-          'Disponível no celular',
-          'A exportação de backup em arquivo funciona no aplicativo Android e iOS.'
-        );
+        setDialog({
+          title: 'Disponível no celular',
+          message: 'A exportação de backup em arquivo funciona no aplicativo Android e iOS.',
+          confirmLabel: 'Entendi',
+          cancelLabel: null,
+        });
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Não foi possível exportar o backup.';
-      Alert.alert('Erro ao exportar', message);
+      setDialog({
+        title: 'Erro ao exportar',
+        message,
+        confirmLabel: 'Fechar',
+        cancelLabel: null,
+      });
     }
   };
 
@@ -104,43 +121,45 @@ export default function SettingsScreen() {
         imported.alternativeLogs.length +
         imported.resistanceLogs.length;
 
-      Alert.alert(
-        'Restaurar backup?',
-        `Encontramos ${totalLogs} registros e ${imported.supportItems.length} itens de apoio. Isso substituirá os dados atuais deste aparelho.`,
-        [
-          { text: 'Cancelar', style: 'cancel' },
-          {
-            text: 'Restaurar',
-            onPress: () => {
-              restoreBackupData(imported);
-              void successCelebration();
-              Alert.alert('Tudo certo!', 'Seu backup foi restaurado com sucesso.');
-            },
-          },
-        ]
-      );
+      setDialog({
+        title: 'Restaurar backup?',
+        message: `Encontramos ${totalLogs} registros e ${imported.supportItems.length} itens de apoio. Isso substituirá os dados atuais deste aparelho.`,
+        confirmLabel: 'Restaurar',
+        onConfirm: () => {
+          restoreBackupData(imported);
+          void successCelebration();
+          setDialog({
+            title: 'Tudo certo!',
+            message: 'Seu backup foi restaurado com sucesso.',
+            confirmLabel: 'Fechar',
+            cancelLabel: null,
+          });
+        },
+      });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Não foi possível ler o arquivo.';
-      Alert.alert('Backup inválido', message);
+      setDialog({
+        title: 'Backup inválido',
+        message,
+        confirmLabel: 'Fechar',
+        cancelLabel: null,
+      });
     }
   };
 
   const handleResetAll = () => {
-    Alert.alert(
-      'Apagar tudo?',
-      'Isso apagará todo o histórico de cigarros, vitórias, remédios e configurações.',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Apagar tudo',
-          style: 'destructive',
-          onPress: async () => {
-            await resetAllData();
-            router.replace('/onboarding');
-          },
-        },
-      ]
-    );
+    setDialog({
+      title: 'Apagar tudo?',
+      message: 'Isso apagará todo o histórico de cigarros, vitórias, remédios e configurações.',
+      confirmLabel: 'Apagar tudo',
+      destructive: true,
+      onConfirm: () => {
+        setDialog(null);
+        void resetAllData().then(() => {
+          router.replace('/onboarding');
+        });
+      },
+    });
   };
 
   return (
@@ -418,6 +437,23 @@ export default function SettingsScreen() {
           </Text>
         </View>
       </ScrollView>
+
+      <ConfirmModal
+        visible={dialog !== null}
+        title={dialog?.title ?? ''}
+        message={dialog?.message ?? ''}
+        confirmLabel={dialog?.confirmLabel}
+        cancelLabel={dialog?.cancelLabel}
+        destructive={dialog?.destructive}
+        onConfirm={() => {
+          if (dialog?.onConfirm) {
+            dialog.onConfirm();
+          } else {
+            setDialog(null);
+          }
+        }}
+        onCancel={() => setDialog(null)}
+      />
     </SafeAreaView>
   );
 }
