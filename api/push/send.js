@@ -1,4 +1,3 @@
-const webPush = require('web-push');
 const {
   getVapidConfig,
   isPushServerConfigured,
@@ -21,15 +20,18 @@ module.exports = async function handler(req, res) {
     return res.status(401).json({ ok: false, error: 'Unauthorized' });
   }
 
-  const vapid = getVapidConfig();
-  webPush.setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey);
-
   const { subscription, title, body, tag, url } = parseJsonBody(req);
   if (!subscription || typeof subscription.endpoint !== 'string') {
     return res.status(400).json({ ok: false, error: 'Invalid subscription' });
   }
 
   try {
+    const wpModule = await import('web-push');
+    const webPush = wpModule.default || wpModule;
+
+    const vapid = getVapidConfig();
+    webPush.setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey);
+
     await webPush.sendNotification(
       subscription,
       JSON.stringify({
@@ -41,6 +43,7 @@ module.exports = async function handler(req, res) {
       {
         TTL: 3600,
         urgency: 'high',
+        vapidDetails: vapid,
       }
     );
     return res.status(200).json({ ok: true });
