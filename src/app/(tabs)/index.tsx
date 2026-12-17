@@ -328,8 +328,12 @@ export default function HomeScreen() {
       <AmbientBackdrop accent={activeStatus.canSmoke ? 'green' : 'red'} />
 
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        style={styles.scrollView}
+        contentContainerStyle={[styles.scroll, toast ? styles.scrollWithToast : null]}
         showsVerticalScrollIndicator={false}
+        bounces={false}
+        alwaysBounceVertical={false}
+        overScrollMode="never"
       >
         {/* Top Header */}
         <View style={styles.headerRow}>
@@ -439,7 +443,7 @@ export default function HomeScreen() {
           <View style={styles.skipCard}>
             <View style={styles.skipTimerRow}>
               <Ionicons name="timer-outline" size={16} color={COLORS.greenLight} />
-              <Text style={styles.skipTimerText}>
+              <Text style={styles.skipTimerText} numberOfLines={1}>
                 {greenBonus.activeSkipStartedAt
                   ? `Vitória ativa há ${formatCountdown(greenBonus.activeSkipElapsedMs)} 🔥`
                   : greenBonus.bonusMs >= 60_000
@@ -616,12 +620,12 @@ export default function HomeScreen() {
                   size={16}
                   color={health.nextMilestone.color}
                 />
-                <Text style={styles.healthTitle}>
+                <Text style={styles.healthTitle} numberOfLines={1}>
                   Próximo marco: {health.nextMilestone.title}
                 </Text>
               </View>
               <View style={styles.healthRightRow}>
-                <Text style={styles.healthRemaining}>
+                <Text style={styles.healthRemaining} numberOfLines={1}>
                   em {formatDurationCompact(health.remainingMinutesToNext)}
                 </Text>
                 <Ionicons name="chevron-forward" size={14} color={COLORS.textMuted} />
@@ -869,11 +873,19 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.bg,
+    overflow: 'hidden',
+  },
+  scrollView: {
+    flex: 1,
   },
   scroll: {
-    padding: SPACING.xl,
-    paddingBottom: 100,
-    gap: SPACING.md,
+    paddingHorizontal: SPACING.xl,
+    paddingTop: SPACING.md,
+    paddingBottom: SPACING.lg,
+    gap: SPACING.sm + 2,
+  },
+  scrollWithToast: {
+    paddingBottom: 112,
   },
   headerRow: {
     flexDirection: 'row',

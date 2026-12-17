@@ -195,9 +195,11 @@ const INNER_SIZE = SIZE - STROKE_WIDTH * 2 - 14;
 
 const styles = StyleSheet.create({
   wrapper: {
+    width: '100%',
+    height: SIZE + 36,
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: 8,
+    overflow: 'hidden',
   },
   halo: {
     position: 'absolute',
