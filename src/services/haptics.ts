@@ -1,47 +1,29 @@
-import * as Haptics from 'expo-haptics';
-import { Platform } from 'react-native';
+function vibrate(pattern: number | number[]): void {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(pattern);
+    }
+  } catch {
+    // Ignore on unsupported browsers
+  }
+}
 
 export async function lightTap(): Promise<void> {
-  if (Platform.OS === 'web') return;
-  try {
-    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  } catch {
-    // Ignore on unsupported devices
-  }
+  vibrate(12);
 }
 
 export async function mediumTap(): Promise<void> {
-  if (Platform.OS === 'web') return;
-  try {
-    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-  } catch {
-    // Ignore
-  }
+  vibrate(25);
 }
 
 export async function heavyTap(): Promise<void> {
-  if (Platform.OS === 'web') return;
-  try {
-    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-  } catch {
-    // Ignore
-  }
+  vibrate(40);
 }
 
 export async function successCelebration(): Promise<void> {
-  if (Platform.OS === 'web') return;
-  try {
-    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-  } catch {
-    // Ignore
-  }
+  vibrate([20, 40, 30]);
 }
 
 export async function warningTap(): Promise<void> {
-  if (Platform.OS === 'web') return;
-  try {
-    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-  } catch {
-    // Ignore
-  }
+  vibrate([35, 30, 35]);
 }

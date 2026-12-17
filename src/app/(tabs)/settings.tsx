@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -22,15 +23,23 @@ import {
   getNotificationPermissionStatus,
   requestNotificationPermissions,
   sendTestNotification,
+  syncCigaretteNotification,
+  syncMedicationNotifications,
 } from '@/services/notifications';
+import {
+  getWebPushStatus,
+  sendWebPushTestNotification,
+  WebPushStatus,
+} from '@/services/webPush';
 import { formatInterval, getIntervalMinutes } from '@/utils/calculations';
 
 export default function SettingsScreen() {
-  const { data, updateProfile, restoreBackupData, resetAllData } = useApp();
+  const { data, smokingStatus, updateProfile, restoreBackupData, resetAllData } = useApp();
   const router = useRouter();
 
   const [editingPrice, setEditingPrice] = useState<string | null>(null);
   const [permStatus, setPermStatus] = useState<'granted' | 'denied' | 'undetermined' | 'web'>('undetermined');
+  const [webPushStatus, setWebPushStatus] = useState<WebPushStatus>('unsupported');
   const [dialog, setDialog] = useState<{
     title: string;
     message: string;
@@ -42,6 +51,9 @@ export default function SettingsScreen() {
 
   useEffect(() => {
     void getNotificationPermissionStatus().then(setPermStatus);
+    if (Platform.OS === 'web') {
+      void getWebPushStatus().then(setWebPushStatus);
+    }
   }, []);
 
   const intervalMinutes = getIntervalMinutes(
@@ -67,11 +79,32 @@ export default function SettingsScreen() {
     const granted = await requestNotificationPermissions();
     setPermStatus(granted ? 'granted' : 'denied');
     if (granted) {
+      void syncMedicationNotifications(data.supportItems, data.supportDoseLogs);
+      void syncCigaretteNotification(data.profile.notifyOnCigaretteReady, smokingStatus);
+
+      if (Platform.OS === 'web') {
+        const pushStatus = await getWebPushStatus();
+        setWebPushStatus(pushStatus);
+        if (pushStatus === 'ready') {
+          const result = await sendWebPushTestNotification();
+          if (result === 'scheduled') {
+            setDialog({
+              title: 'Teste agendado (5s) 🔔',
+              message:
+                'Bloqueie a tela do celular agora! O aviso em segundo plano vai chegar em cerca de 5 segundos.',
+              confirmLabel: 'Entendi',
+              cancelLabel: null,
+            });
+            return;
+          }
+        }
+      }
+
       await sendTestNotification();
     } else {
       setDialog({
         title: 'Permissão necessária',
-        message: 'Ative as notificações nas configurações do sistema para receber seus lembretes.',
+        message: 'Libere as notificações nas configurações do navegador para receber seus lembretes.',
         confirmLabel: 'Entendi',
         cancelLabel: null,
       });
@@ -82,6 +115,10 @@ export default function SettingsScreen() {
     if (val && permStatus !== 'granted') {
       const granted = await requestNotificationPermissions();
       setPermStatus(granted ? 'granted' : 'denied');
+      if (Platform.OS === 'web') {
+        const pushStatus = await getWebPushStatus();
+        setWebPushStatus(pushStatus);
+      }
       if (!granted) return;
     }
     updateProfile({ notifyOnCigaretteReady: val });
@@ -93,8 +130,8 @@ export default function SettingsScreen() {
       const result = await exportBackupFile(data);
       if (result === 'web_unsupported') {
         setDialog({
-          title: 'Disponível no celular',
-          message: 'A exportação de backup em arquivo funciona no aplicativo Android e iOS.',
+          title: 'Exportação indisponível',
+          message: 'Não foi possível exportar o arquivo de backup neste navegador.',
           confirmLabel: 'Entendi',
           cancelLabel: null,
         });
@@ -351,7 +388,13 @@ export default function SettingsScreen() {
               <Text style={styles.cardTitle}>Status das notificações</Text>
               <Text style={styles.cardSub}>
                 {permStatus === 'granted'
-                  ? 'Ativas para remédios, patches e metas'
+                  ? Platform.OS === 'web'
+                    ? webPushStatus === 'ready'
+                      ? 'Push em segundo plano ativo — avisa mesmo com a tela apagada'
+                      : webPushStatus === 'server_unconfigured'
+                        ? 'Ativas com o app aberto (configure VAPID + QStash na Vercel para tela apagada)'
+                        : 'Ativas para remédios, patches e metas'
+                    : 'Ativas para remédios, patches e metas'
                   : permStatus === 'denied'
                     ? 'Bloqueadas no navegador — libere nas configurações do site'
                     : permStatus === 'web'
