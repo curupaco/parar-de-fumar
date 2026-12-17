@@ -62,8 +62,8 @@ async function showWebNotification(
       if (reg && 'showNotification' in reg) {
         const options = {
           body,
-          icon: '/icon-192.png',
-          badge: '/icon-192.png',
+          icon: '/icon-192.png?v=2',
+          badge: '/icon-192.png?v=2',
           tag,
           renotify: true,
           vibrate: [200, 100, 200],
@@ -79,7 +79,7 @@ async function showWebNotification(
   try {
     new Notification(title, {
       body,
-      icon: '/icon-192.png',
+      icon: '/icon-192.png?v=2',
       tag,
     });
     return true;

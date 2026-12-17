@@ -1,4 +1,4 @@
-// sw-version: 2
+// sw-version: 3
 self.addEventListener('install', () => {
   self.skipWaiting();
 });
@@ -33,8 +33,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title || 'PARAR DE FUMAR', {
       body: payload.body || '',
-      icon: '/icon-192.png',
-      badge: '/icon-192.png',
+      icon: '/icon-192.png?v=2',
+      badge: '/icon-192.png?v=2',
       tag: payload.tag || 'parar-de-fumar',
       renotify: true,
       vibrate: [200, 100, 200],
