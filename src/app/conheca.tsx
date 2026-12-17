@@ -1,0 +1,746 @@
+import React, { useState } from 'react';
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { AmbientBackdrop } from '@/components/AmbientBackdrop';
+import { LandingSimulator } from '@/components/LandingSimulator';
+import { COLORS, RADII, SPACING } from '@/constants/theme';
+import { useApp } from '@/context/AppContext';
+import { lightTap } from '@/services/haptics';
+
+const PILLARS = [
+  {
+    num: '01',
+    title: 'Redução gradual com intervalo real',
+    desc: 'Você informa quantas horas fica acordado e sua meta diária. O app divide o tempo e mostra verde quando pode fumar — e vermelho com contagem regressiva quando ainda não é a hora.',
+    icon: 'time' as const,
+    color: COLORS.greenLight,
+  },
+  {
+    num: '02',
+    title: 'Acolhimento sem culpa + incentivo',
+    desc: 'Se bater a vontade no vermelho, você escolhe: esperar e ganhar uma comemoração animada, ou registrar a fraquejada sem julgamento e recomeçar imediatamente.',
+    icon: 'shield-checkmark' as const,
+    color: COLORS.gold,
+  },
+  {
+    num: '03',
+    title: 'Respiração SOS de 1 minuto',
+    desc: 'A fissura mais forte costuma durar de 3 a 5 minutos. Com 1 toque, uma esfera guiada (4s inspire • 4s segure • 6s solte) ajuda a acalmar a ansiedade na hora.',
+    icon: 'leaf' as const,
+    color: COLORS.cyan,
+  },
+  {
+    num: '04',
+    title: 'Apoio completo ao tratamento',
+    desc: 'Cadastre adesivos (patches), chicletes sob demanda e remédios com horários certos — incluindo cuidado especial avisando para evitar Bupropiona após as 18h por conta do sono.',
+    icon: 'medkit' as const,
+    color: COLORS.purple,
+  },
+];
+
+const EXTRA_FEATURES = [
+  {
+    emoji: '💰',
+    title: 'Economia real no bolso',
+    desc: 'Veja quanto já deixou de gastar e o que esse valor já paga no dia a dia.',
+  },
+  {
+    emoji: '🫀',
+    title: '8 Marcos de Saúde',
+    desc: 'Acompanhe seu corpo se recuperando de 20 minutos até 30 dias sem fumaça.',
+  },
+  {
+    emoji: '📊',
+    title: 'Gatilhos e Horários Críticos',
+    desc: 'Descubra se sua vontade aperta mais com café, estresse ou em certo período do dia.',
+  },
+  {
+    emoji: '🔥',
+    title: 'Desmame gentil automático',
+    desc: 'Após 3 dias seguidos na meta, o app sugere reduzir -1 cigarro/dia no seu ritmo.',
+  },
+  {
+    emoji: '🌿',
+    title: 'Alternativas opcionais',
+    desc: 'Controle separado para quem também quer moderar outras opções de 1 a 2x/dia.',
+  },
+  {
+    emoji: '💾',
+    title: 'Backup offline e registro retroativo',
+    desc: 'Esqueceu de marcar antes? Ajuste com 1 toque. Trocou de celular? Exporte o backup.',
+  },
+];
+
+const FAQS = [
+  {
+    q: 'O aplicativo é realmente 100% gratuito?',
+    a: 'Sim. Não há planos pagos, assinaturas, recursos bloqueados nem anúncios. Foi criado para ajudar de verdade quem quer deixar o cigarro.',
+  },
+  {
+    q: 'Preciso criar conta, login ou colocar e-mail?',
+    a: 'Não. Você abre e começa a usar na hora, sem cadastro e sem senha.',
+  },
+  {
+    q: 'Onde ficam salvos os meus dados?',
+    a: 'Todos os seus registros ficam salvos localmente apenas no seu próprio aparelho/navegador. Nada é enviado para servidores externos.',
+  },
+  {
+    q: 'E se eu trocar de celular ou limpar o navegador?',
+    a: 'Na aba Ajustes existe a opção "Exportar backup (.json)". Você salva o arquivo onde preferir e pode restaurar todo o seu histórico com 1 clique.',
+  },
+  {
+    q: 'As notificações funcionam no celular?',
+    a: 'Sim! Em Ajustes → Notificações você pode ativar os lembretes de remédios, patches e metas direto no navegador ou no app instalado na tela inicial.',
+  },
+  {
+    q: 'O aplicativo substitui acompanhamento médico?',
+    a: 'Não. Ele é uma ferramenta de apoio comportamental e organização da rotina. Se você usa medicação prescrita, siga sempre as orientações do seu médico.',
+  },
+];
+
+export default function LandingPage() {
+  const { data } = useApp();
+  const router = useRouter();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 860;
+
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
+
+  const handleOpenApp = () => {
+    void lightTap();
+    router.push(data.profile.onboardingCompleted ? '/' : '/onboarding');
+  };
+
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <AmbientBackdrop accent="green" />
+
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Top Navbar */}
+        <View style={styles.container}>
+          <View style={styles.navbar}>
+            <View style={styles.navBrand}>
+              <Image
+                source={require('../../assets/icon.png')}
+                style={styles.navIcon}
+              />
+              <View>
+                <Text style={styles.navTitle}>PARAR DE FUMAR</Text>
+                <Text style={styles.navBadgeText}>100% Gratuito • Sem anúncios</Text>
+              </View>
+            </View>
+
+            <Pressable
+              onPress={handleOpenApp}
+              style={({ pressed }) => [
+                styles.navCta,
+                pressed && { opacity: 0.88, transform: [{ scale: 0.98 }] },
+              ]}
+            >
+              <Text style={styles.navCtaText}>Abrir o App →</Text>
+            </Pressable>
+          </View>
+
+          {/* Hero Section */}
+          <View style={[styles.heroGrid, isDesktop && styles.heroGridDesktop]}>
+            <View style={[styles.heroLeft, isDesktop && { flex: 1.15 }]}>
+              <View style={styles.heroPill}>
+                <Text style={styles.heroPillText}>
+                  💚 Feito para a vida real • Sem julgamentos
+                </Text>
+              </View>
+
+              <Text style={[styles.heroTitle, isDesktop && styles.heroTitleDesktop]}>
+                Retome o controle, um intervalo de cada vez.
+              </Text>
+
+              <Text style={styles.heroSubtitle}>
+                Um aplicativo gratuito criado por <Text style={styles.boldWhite}>Thiago Costa</Text> durante a própria jornada para largar o tabagismo, recuperar o fôlego e ganhar mais tempo de qualidade com a sua pequena.
+              </Text>
+
+              <View style={styles.heroCtaRow}>
+                <Pressable
+                  onPress={handleOpenApp}
+                  style={({ pressed }) => [
+                    pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
+                  ]}
+                >
+                  <LinearGradient
+                    colors={['#10B981', '#059669']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.primaryCta}
+                  >
+                    <Text style={styles.primaryCtaText}>
+                      Começar minha jornada grátis →
+                    </Text>
+                  </LinearGradient>
+                </Pressable>
+              </View>
+
+              <View style={styles.trustRow}>
+                <Text style={styles.trustItem}>🔒 Dados só no seu aparelho</Text>
+                <Text style={styles.trustItem}>🚫 Zero propagandas</Text>
+                <Text style={styles.trustItem}>📱 Android & iPhone</Text>
+              </View>
+            </View>
+
+            <View style={[styles.heroRight, isDesktop && { flex: 0.85 }]}>
+              <LandingSimulator />
+            </View>
+          </View>
+
+          {/* Creator Story Section */}
+          <LinearGradient
+            colors={['rgba(16, 185, 129, 0.14)', 'rgba(17, 24, 39, 0.9)']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.storyCard}
+          >
+            <View style={styles.storyHeader}>
+              <Ionicons name="heart" size={20} color={COLORS.greenLight} />
+              <Text style={styles.storyEyebrow}>POR QUE ESTE APP EXISTE</Text>
+            </View>
+            <Text style={styles.storyTitle}>
+              &quot;Não foi feito para cobrar. Foi feito para ajudar a vencer um dia difícil.&quot;
+            </Text>
+            <Text style={styles.storyBody}>
+              Eu criei o <Text style={styles.boldWhite}>PARAR DE FUMAR</Text> para me ajudar na minha própria caminhada de deixar o tabaco para trás. Queria retomar o controle da minha rotina sem ser refém do cigarro, melhorar minha saúde, meu sono e meu fôlego — e, acima de tudo, ter mais energia e tempo de qualidade com a minha pequena.
+            </Text>
+            <Text style={styles.storyBody}>
+              Como está me ajudando de verdade, decidi deixar aberto e 100% gratuito, sem anúncios e sem pegadinhas, para que qualquer pessoa possa usar também.
+            </Text>
+            <Text style={styles.storySignature}>— Thiago Costa</Text>
+          </LinearGradient>
+
+          {/* 4 Pillars Methodology */}
+          <View style={styles.sectionBlock}>
+            <Text style={styles.sectionEyebrow}>A METODOLOGIA</Text>
+            <Text style={styles.sectionTitle}>4 pilares simples que funcionam na prática</Text>
+
+            <View style={[styles.grid2, isDesktop && styles.grid2Desktop]}>
+              {PILLARS.map((p) => (
+                <View
+                  key={p.num}
+                  style={[styles.pillarCard, isDesktop && styles.pillarCardDesktop]}
+                >
+                  <View style={styles.pillarTop}>
+                    <View
+                      style={[
+                        styles.pillarIcon,
+                        { backgroundColor: `${p.color}20` },
+                      ]}
+                    >
+                      <Ionicons name={p.icon} size={22} color={p.color} />
+                    </View>
+                    <Text style={[styles.pillarNum, { color: p.color }]}>
+                      {p.num}
+                    </Text>
+                  </View>
+                  <Text style={styles.pillarTitle}>{p.title}</Text>
+                  <Text style={styles.pillarDesc}>{p.desc}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+
+          {/* Extra Features */}
+          <View style={styles.sectionBlock}>
+            <Text style={styles.sectionEyebrow}>TUDO EM UM SÓ LUGAR</Text>
+            <Text style={styles.sectionTitle}>Feito para acompanhar a vida real</Text>
+
+            <View style={[styles.grid3, isDesktop && styles.grid3Desktop]}>
+              {EXTRA_FEATURES.map((f, idx) => (
+                <View
+                  key={idx}
+                  style={[styles.featureCard, isDesktop && styles.featureCardDesktop]}
+                >
+                  <Text style={styles.featureEmoji}>{f.emoji}</Text>
+                  <Text style={styles.featureTitle}>{f.title}</Text>
+                  <Text style={styles.featureDesc}>{f.desc}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+
+          {/* How to Install */}
+          <View style={styles.sectionBlock}>
+            <Text style={styles.sectionEyebrow}>INSTALAÇÃO GRATUITA</Text>
+            <Text style={styles.sectionTitle}>Use como aplicativo no seu celular</Text>
+
+            <View style={[styles.grid2, isDesktop && styles.grid2Desktop]}>
+              <View style={[styles.installCard, isDesktop && styles.pillarCardDesktop]}>
+                <View style={styles.installHeader}>
+                  <Ionicons name="logo-android" size={22} color={COLORS.greenLight} />
+                  <Text style={styles.installTitle}>Android (Chrome)</Text>
+                </View>
+                <Text style={styles.installStep}>1. Abra o link do app no Google Chrome</Text>
+                <Text style={styles.installStep}>2. Toque no menu ⋮ no canto superior direito</Text>
+                <Text style={styles.installStep}>3. Toque em &quot;Instalar aplicativo&quot; ou &quot;Adicionar à tela inicial&quot;</Text>
+              </View>
+
+              <View style={[styles.installCard, isDesktop && styles.pillarCardDesktop]}>
+                <View style={styles.installHeader}>
+                  <Ionicons name="logo-apple" size={22} color={COLORS.textPrimary} />
+                  <Text style={styles.installTitle}>iPhone (Safari)</Text>
+                </View>
+                <Text style={styles.installStep}>1. Abra o link do app no Safari</Text>
+                <Text style={styles.installStep}>2. Toque no botão Compartilhar (quadrado com seta)</Text>
+                <Text style={styles.installStep}>3. Escolha &quot;Adicionar à Tela de Início&quot;</Text>
+              </View>
+            </View>
+          </View>
+
+          {/* FAQ Accordion */}
+          <View style={styles.sectionBlock}>
+            <Text style={styles.sectionEyebrow}>DÚVIDAS FREQUENTES</Text>
+            <Text style={styles.sectionTitle}>Perguntas rápidas</Text>
+
+            <View style={styles.faqList}>
+              {FAQS.map((item, idx) => {
+                const isOpen = openFaq === idx;
+                return (
+                  <Pressable
+                    key={idx}
+                    onPress={() => {
+                      void lightTap();
+                      setOpenFaq(isOpen ? null : idx);
+                    }}
+                    style={styles.faqItem}
+                  >
+                    <View style={styles.faqHeader}>
+                      <Text style={styles.faqQuestion}>{item.q}</Text>
+                      <Ionicons
+                        name={isOpen ? 'chevron-up' : 'chevron-down'}
+                        size={18}
+                        color={COLORS.textSecondary}
+                      />
+                    </View>
+                    {isOpen ? (
+                      <Text style={styles.faqAnswer}>{item.a}</Text>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          {/* Final CTA Banner */}
+          <LinearGradient
+            colors={['rgba(16, 185, 129, 0.24)', 'rgba(6, 182, 212, 0.12)']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.finalBanner}
+          >
+            <Text style={styles.finalTitle}>Dê o primeiro passo hoje</Text>
+            <Text style={styles.finalSub}>
+              Sem cadastro, sem anúncios e sem pressão. Só você retomando o controle no seu ritmo.
+            </Text>
+            <Pressable
+              onPress={handleOpenApp}
+              style={({ pressed }) => [
+                pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
+              ]}
+            >
+              <LinearGradient
+                colors={['#10B981', '#059669']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.primaryCta}
+              >
+                <Text style={styles.primaryCtaText}>Abrir o aplicativo agora →</Text>
+              </LinearGradient>
+            </Pressable>
+          </LinearGradient>
+
+          {/* Footer */}
+          <View style={styles.footer}>
+            <Text style={styles.footerBrand}>
+              PARAR DE FUMAR • Criado por Thiago Costa
+            </Text>
+            <Text style={styles.footerDisclaimer}>
+              Ferramenta gratuita de apoio comportamental — não substitui acompanhamento médico.
+            </Text>
+          </View>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+  },
+  scrollContent: {
+    paddingBottom: 60,
+  },
+  container: {
+    width: '100%',
+    maxWidth: 1080,
+    alignSelf: 'center',
+    paddingHorizontal: SPACING.xl,
+    paddingTop: SPACING.md,
+    gap: 44,
+  },
+  navbar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.md,
+  },
+  navBrand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+  },
+  navIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+  },
+  navTitle: {
+    color: COLORS.textPrimary,
+    fontSize: 15,
+    fontWeight: '900',
+    letterSpacing: 0.5,
+  },
+  navBadgeText: {
+    color: COLORS.greenLight,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  navCta: {
+    backgroundColor: COLORS.greenSoft,
+    borderWidth: 1,
+    borderColor: COLORS.green,
+    borderRadius: RADII.pill,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+  },
+  navCtaText: {
+    color: COLORS.greenLight,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  heroGrid: {
+    gap: SPACING.xxl,
+    alignItems: 'center',
+  },
+  heroGridDesktop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 48,
+    paddingVertical: 12,
+  },
+  heroLeft: {
+    width: '100%',
+    gap: SPACING.lg,
+  },
+  heroRight: {
+    width: '100%',
+    alignItems: 'center',
+  },
+  heroPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: COLORS.greenSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.35)',
+    borderRadius: RADII.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+  },
+  heroPillText: {
+    color: COLORS.greenLight,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  heroTitle: {
+    color: COLORS.textPrimary,
+    fontSize: 32,
+    lineHeight: 38,
+    fontWeight: '900',
+    letterSpacing: -0.6,
+  },
+  heroTitleDesktop: {
+    fontSize: 44,
+    lineHeight: 50,
+  },
+  heroSubtitle: {
+    color: COLORS.textSecondary,
+    fontSize: 16,
+    lineHeight: 24,
+  },
+  boldWhite: {
+    color: COLORS.textPrimary,
+    fontWeight: '800',
+  },
+  heroCtaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.md,
+  },
+  primaryCta: {
+    borderRadius: RADII.lg,
+    paddingHorizontal: 24,
+    paddingVertical: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: COLORS.green,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  primaryCtaText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '900',
+  },
+  trustRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.lg,
+  },
+  trustItem: {
+    color: COLORS.textMuted,
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  storyCard: {
+    borderRadius: RADII.xl,
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.3)',
+    padding: SPACING.xxl,
+    gap: SPACING.md,
+  },
+  storyHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  storyEyebrow: {
+    color: COLORS.greenLight,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1.1,
+  },
+  storyTitle: {
+    color: COLORS.textPrimary,
+    fontSize: 22,
+    lineHeight: 29,
+    fontWeight: '900',
+  },
+  storyBody: {
+    color: COLORS.textSecondary,
+    fontSize: 15,
+    lineHeight: 23,
+  },
+  storySignature: {
+    color: COLORS.greenLight,
+    fontSize: 15,
+    fontWeight: '800',
+    marginTop: 4,
+  },
+  sectionBlock: {
+    gap: SPACING.lg,
+  },
+  sectionEyebrow: {
+    color: COLORS.cyan,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1.2,
+  },
+  sectionTitle: {
+    color: COLORS.textPrimary,
+    fontSize: 26,
+    fontWeight: '900',
+    marginTop: -8,
+  },
+  grid2: {
+    gap: SPACING.md,
+  },
+  grid2Desktop: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.lg,
+  },
+  pillarCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADII.xl,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.xl,
+    gap: SPACING.sm,
+  },
+  pillarCardDesktop: {
+    width: '48.5%',
+  },
+  pillarTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  pillarIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pillarNum: {
+    fontSize: 13,
+    fontWeight: '900',
+    letterSpacing: 1,
+  },
+  pillarTitle: {
+    color: COLORS.textPrimary,
+    fontSize: 17,
+    fontWeight: '800',
+  },
+  pillarDesc: {
+    color: COLORS.textSecondary,
+    fontSize: 14,
+    lineHeight: 21,
+  },
+  grid3: {
+    gap: SPACING.md,
+  },
+  grid3Desktop: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.md,
+  },
+  featureCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADII.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.lg,
+    gap: 6,
+  },
+  featureCardDesktop: {
+    width: '31.8%',
+  },
+  featureEmoji: {
+    fontSize: 26,
+    marginBottom: 2,
+  },
+  featureTitle: {
+    color: COLORS.textPrimary,
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  featureDesc: {
+    color: COLORS.textSecondary,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  installCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADII.xl,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    padding: SPACING.xl,
+    gap: SPACING.sm,
+  },
+  installHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    marginBottom: 4,
+  },
+  installTitle: {
+    color: COLORS.textPrimary,
+    fontSize: 17,
+    fontWeight: '800',
+  },
+  installStep: {
+    color: COLORS.textSecondary,
+    fontSize: 14,
+    lineHeight: 21,
+  },
+  faqList: {
+    gap: SPACING.sm,
+  },
+  faqItem: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADII.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.lg,
+    gap: SPACING.sm,
+  },
+  faqHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.md,
+  },
+  faqQuestion: {
+    flex: 1,
+    color: COLORS.textPrimary,
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  faqAnswer: {
+    color: COLORS.textSecondary,
+    fontSize: 14,
+    lineHeight: 21,
+  },
+  finalBanner: {
+    borderRadius: RADII.xl,
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.35)',
+    padding: SPACING.xxl,
+    alignItems: 'center',
+    gap: SPACING.md,
+  },
+  finalTitle: {
+    color: COLORS.textPrimary,
+    fontSize: 26,
+    fontWeight: '900',
+    textAlign: 'center',
+  },
+  finalSub: {
+    color: COLORS.textSecondary,
+    fontSize: 15,
+    lineHeight: 22,
+    textAlign: 'center',
+    maxWidth: 520,
+    marginBottom: 4,
+  },
+  footer: {
+    alignItems: 'center',
+    gap: 6,
+    paddingTop: SPACING.md,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  footerBrand: {
+    color: COLORS.textSecondary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  footerDisclaimer: {
+    color: COLORS.textMuted,
+    fontSize: 12,
+    textAlign: 'center',
+  },
+});

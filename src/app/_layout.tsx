@@ -13,9 +13,10 @@ function RootNavigator() {
 
   useEffect(() => {
     if (!isLoaded) return;
-    const inOnboarding = segments[0] === 'onboarding';
+    const isPublicRoute =
+      segments[0] === 'onboarding' || segments[0] === 'conheca';
 
-    if (!data.profile.onboardingCompleted && !inOnboarding) {
+    if (!data.profile.onboardingCompleted && !isPublicRoute) {
       router.replace('/onboarding');
     }
   }, [isLoaded, data.profile.onboardingCompleted, segments, router]);
@@ -38,6 +39,7 @@ function RootNavigator() {
     >
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="onboarding" />
+      <Stack.Screen name="conheca" />
     </Stack>
   );
 }
