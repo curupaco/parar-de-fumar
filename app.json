@@ -1,25 +1,48 @@
 {
   "expo": {
-    "name": "parar-de-fumar",
+    "name": "PARAR DE FUMAR",
     "slug": "parar-de-fumar",
+    "scheme": "parar-de-fumar",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#090D16"
+    },
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#090D16",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.parardefumar.app",
+      "buildNumber": "1"
     },
     "android": {
+      "package": "com.parardefumar.app",
+      "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#090D16",
+        "foregroundImage": "./assets/icon.png"
       },
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
-    }
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png",
+      "name": "PARAR DE FUMAR",
+      "shortName": "Parar de Fumar",
+      "backgroundColor": "#090D16",
+      "themeColor": "#090D16"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-notifications",
+      "expo-sharing"
+    ]
   }
 }
