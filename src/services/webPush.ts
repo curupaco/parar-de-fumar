@@ -21,6 +21,11 @@ export type WebPushStatus =
   | 'server_unconfigured'
   | 'unsupported';
 
+export type WebPushTestResult =
+  | { status: 'scheduled' }
+  | { status: 'unconfigured' }
+  | { status: 'failed'; reason: string };
+
 interface StoredPushJob {
   messageId: string;
   deliverAt: number;
@@ -83,11 +88,11 @@ export async function getWebPushServerConfig(
   }
 }
 
-export async function getWebPushStatus(): Promise<WebPushStatus> {
+export async function getWebPushStatus(forceRefresh = false): Promise<WebPushStatus> {
   if (!isWebPushCapable()) {
     return 'unsupported';
   }
-  const config = await getWebPushServerConfig();
+  const config = await getWebPushServerConfig(forceRefresh);
   if (!config.enabled || !config.publicKey) {
     return 'server_unconfigured';
   }
@@ -97,23 +102,30 @@ export async function getWebPushStatus(): Promise<WebPushStatus> {
   return 'ready';
 }
 
-export async function ensureWebPushSubscription(): Promise<PushSubscriptionJSON | null> {
-  if (!isWebPushCapable() || Notification.permission !== 'granted') {
-    return null;
+async function ensureWebPushSubscriptionDetailed(): Promise<{
+  subscription: PushSubscriptionJSON | null;
+  error?: string;
+}> {
+  if (!isWebPushCapable()) {
+    return { subscription: null, error: 'Navegador não suporta PushManager/ServiceWorker' };
   }
-  const config = await getWebPushServerConfig();
+  if (Notification.permission !== 'granted') {
+    return { subscription: null, error: 'Permissão de notificação não concedida' };
+  }
+  const config = await getWebPushServerConfig(true);
   if (!config.enabled || !config.publicKey) {
-    return null;
+    return { subscription: null, error: 'Servidor Web Push não configurado' };
   }
 
   try {
     await navigator.serviceWorker.register('/sw.js');
-    const reg = await Promise.race([
+    const readyReg = await Promise.race([
       navigator.serviceWorker.ready,
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000)),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000)),
     ]);
+    const reg = readyReg || (await navigator.serviceWorker.getRegistration());
     if (!reg || !('pushManager' in reg)) {
-      return null;
+      return { subscription: null, error: 'Service Worker não ficou ativo' };
     }
 
     let sub = await reg.pushManager.getSubscription();
@@ -125,7 +137,6 @@ export async function ensureWebPushSubscription(): Promise<PushSubscriptionJSON 
           applicationServerKey: appServerKey,
         });
       } catch (err) {
-        // Key mismatch with an older subscription: reset and resubscribe
         if (err instanceof DOMException && err.name === 'InvalidStateError') {
           const existing = await reg.pushManager.getSubscription();
           if (existing) {
@@ -136,15 +147,26 @@ export async function ensureWebPushSubscription(): Promise<PushSubscriptionJSON 
             applicationServerKey: appServerKey,
           });
         } else {
-          return null;
+          return {
+            subscription: null,
+            error: err instanceof Error ? err.message : 'Falha ao assinar PushManager',
+          };
         }
       }
     }
 
-    return sub.toJSON();
-  } catch {
-    return null;
+    return { subscription: sub.toJSON() };
+  } catch (err) {
+    return {
+      subscription: null,
+      error: err instanceof Error ? err.message : 'Erro ao configurar Service Worker',
+    };
   }
+}
+
+export async function ensureWebPushSubscription(): Promise<PushSubscriptionJSON | null> {
+  const res = await ensureWebPushSubscriptionDetailed();
+  return res.subscription;
 }
 
 function loadStoredJobs(): StoredJobsMap {
@@ -386,19 +408,22 @@ export async function cancelAllWebPushJobs(): Promise<void> {
   saveStoredJobs({});
 }
 
-export async function sendWebPushTestNotification(): Promise<
-  'scheduled' | 'unconfigured' | 'failed'
-> {
-  if (!isWebPushCapable()) return 'failed';
+export async function sendWebPushTestNotification(): Promise<WebPushTestResult> {
+  if (!isWebPushCapable()) {
+    return { status: 'failed', reason: 'Navegador sem suporte a Web Push' };
+  }
 
   const config = await getWebPushServerConfig(true);
   if (!config.enabled || !config.publicKey) {
-    return 'unconfigured';
+    return { status: 'unconfigured' };
   }
 
-  const subscription = await ensureWebPushSubscription();
+  const { subscription, error } = await ensureWebPushSubscriptionDetailed();
   if (!subscription) {
-    return 'failed';
+    return {
+      status: 'failed',
+      reason: error || 'Não foi possível criar assinatura push',
+    };
   }
 
   try {
@@ -407,17 +432,28 @@ export async function sendWebPushTestNotification(): Promise<
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         subscription,
-        deliverAt: Date.now() + 5000,
+        delaySeconds: 6,
         title: 'Push em segundo plano ativo! 💚',
         body: 'Mesmo com a tela apagada, vamos te avisar quando ficar verde.',
         tag: 'test_push',
         url: '/',
       }),
     });
-    if (!res.ok) return 'failed';
-    const json = (await res.json()) as { ok?: boolean };
-    return json.ok ? 'scheduled' : 'failed';
-  } catch {
-    return 'failed';
+    const json = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      error?: string;
+    };
+    if (!res.ok || !json.ok) {
+      return {
+        status: 'failed',
+        reason: json.error || `HTTP ${res.status}`,
+      };
+    }
+    return { status: 'scheduled' };
+  } catch (err) {
+    return {
+      status: 'failed',
+      reason: err instanceof Error ? err.message : 'Erro de rede ao agendar teste',
+    };
   }
 }

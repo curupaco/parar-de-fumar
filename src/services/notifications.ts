@@ -230,7 +230,7 @@ export async function sendTestNotification(): Promise<boolean> {
   const granted = await requestNotificationPermissions();
   if (!granted) return false;
   const pushResult = await sendWebPushTestNotification();
-  if (pushResult === 'scheduled') {
+  if (pushResult.status === 'scheduled') {
     return true;
   }
   await new Promise((resolve) => setTimeout(resolve, 800));

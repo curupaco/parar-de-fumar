@@ -52,7 +52,7 @@ export default function SettingsScreen() {
   useEffect(() => {
     void getNotificationPermissionStatus().then(setPermStatus);
     if (Platform.OS === 'web') {
-      void getWebPushStatus().then(setWebPushStatus);
+      void getWebPushStatus(true).then(setWebPushStatus);
     }
   }, []);
 
@@ -83,16 +83,25 @@ export default function SettingsScreen() {
       void syncCigaretteNotification(data.profile.notifyOnCigaretteReady, smokingStatus);
 
       if (Platform.OS === 'web') {
-        const pushStatus = await getWebPushStatus();
+        const pushStatus = await getWebPushStatus(true);
         setWebPushStatus(pushStatus);
         if (pushStatus === 'ready') {
           const result = await sendWebPushTestNotification();
-          if (result === 'scheduled') {
+          if (result.status === 'scheduled') {
             setDialog({
-              title: 'Teste agendado (5s) 🔔',
+              title: 'Teste agendado (6s) 🔔',
               message:
-                'Bloqueie a tela do celular agora! O aviso em segundo plano vai chegar em cerca de 5 segundos.',
+                'Bloqueie a tela do celular agora! O aviso em segundo plano vai chegar em cerca de 6 segundos.',
               confirmLabel: 'Entendi',
+              cancelLabel: null,
+            });
+            return;
+          }
+          if (result.status === 'failed') {
+            setDialog({
+              title: 'Erro no Push em segundo plano',
+              message: `Não foi possível agendar no servidor: ${result.reason}`,
+              confirmLabel: 'Fechar',
               cancelLabel: null,
             });
             return;

@@ -20,6 +20,7 @@ module.exports = async function handler(req, res) {
   const {
     subscription,
     deliverAt,
+    delaySeconds,
     title,
     body,
     tag,
@@ -41,7 +42,7 @@ module.exports = async function handler(req, res) {
     }
   }
 
-  if (cancelOnly || !deliverAt) {
+  if (cancelOnly || (!deliverAt && !delaySeconds)) {
     return res.status(200).json({ ok: true, cancelled: true });
   }
 
@@ -72,16 +73,29 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({ ok: false, error: 'Invalid notification body' });
   }
 
-  if (
-    typeof deliverAt !== 'number' ||
-    !Number.isFinite(deliverAt) ||
-    deliverAt > Date.now() + 7 * 86_400_000
-  ) {
-    return res.status(400).json({ ok: false, error: 'Invalid deliverAt timestamp' });
+  const hasValidDelay =
+    typeof delaySeconds === 'number' &&
+    Number.isFinite(delaySeconds) &&
+    delaySeconds >= 1 &&
+    delaySeconds <= 7 * 86_400;
+
+  const hasValidDeliverAt =
+    typeof deliverAt === 'number' &&
+    Number.isFinite(deliverAt) &&
+    deliverAt <= Date.now() + 7 * 86_400_000;
+
+  if (!hasValidDelay && !hasValidDeliverAt) {
+    return res.status(400).json({ ok: false, error: 'Invalid schedule time' });
   }
 
   const targetUrl = `${getPublicOrigin(req)}/api/push/send`;
-  const notBeforeSec = Math.max(Math.floor(Date.now() / 1000), Math.ceil(deliverAt / 1000));
+  const timingHeader = hasValidDelay
+    ? { 'Upstash-Delay': `${Math.round(delaySeconds)}s` }
+    : {
+        'Upstash-Not-Before': String(
+          Math.max(Math.floor(Date.now() / 1000), Math.ceil(deliverAt / 1000))
+        ),
+      };
 
   try {
     const qstashRes = await fetch(`${qstash.baseUrl}/v2/publish/${targetUrl}`, {
@@ -89,7 +103,7 @@ module.exports = async function handler(req, res) {
       headers: {
         Authorization: `Bearer ${qstash.token}`,
         'Content-Type': 'application/json',
-        'Upstash-Not-Before': String(notBeforeSec),
+        ...timingHeader,
         'Upstash-Retries': '2',
         'Upstash-Forward-x-push-secret': getWebhookSecret(),
       },
@@ -103,12 +117,20 @@ module.exports = async function handler(req, res) {
     });
 
     if (!qstashRes.ok) {
-      return res.status(502).json({ ok: false, error: 'Failed to schedule push' });
+      const errText = await qstashRes.text().catch(() => '');
+      return res.status(502).json({
+        ok: false,
+        error: `QStash HTTP ${qstashRes.status}${errText ? `: ${errText.slice(0, 180)}` : ''}`,
+        qstashUrl: qstash.baseUrl,
+      });
     }
 
     const qstashJson = await qstashRes.json();
     return res.status(200).json({ ok: true, messageId: qstashJson.messageId });
-  } catch {
-    return res.status(502).json({ ok: false, error: 'Failed to schedule push' });
+  } catch (err) {
+    return res.status(502).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'QStash network error',
+    });
   }
 };
