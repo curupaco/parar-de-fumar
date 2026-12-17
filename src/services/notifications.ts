@@ -32,7 +32,10 @@ async function registerWebServiceWorker(): Promise<void> {
     return;
   }
   try {
-    await navigator.serviceWorker.register('/sw.js');
+    const reg = await navigator.serviceWorker.register('/sw.js', {
+      updateViaCache: 'none',
+    });
+    void reg.update().catch(() => undefined);
     webSwRegistered = true;
   } catch {
     // Ignore on unsupported contexts

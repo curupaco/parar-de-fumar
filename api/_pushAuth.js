@@ -1,17 +1,23 @@
 const crypto = require('crypto');
 
+function cleanEnv(val) {
+  return String(val || '')
+    .trim()
+    .replace(/^["']+|["']+$/g, '');
+}
+
 function getVapidConfig() {
   return {
-    publicKey: (process.env.VAPID_PUBLIC_KEY || '').trim(),
-    privateKey: (process.env.VAPID_PRIVATE_KEY || '').trim(),
-    subject: (process.env.VAPID_SUBJECT || 'mailto:noreply@parardefumar.app').trim(),
+    publicKey: cleanEnv(process.env.VAPID_PUBLIC_KEY),
+    privateKey: cleanEnv(process.env.VAPID_PRIVATE_KEY),
+    subject: cleanEnv(process.env.VAPID_SUBJECT || 'mailto:noreply@parardefumar.app'),
   };
 }
 
 function getQstashConfig() {
   return {
-    token: (process.env.QSTASH_TOKEN || '').trim(),
-    baseUrl: (process.env.QSTASH_URL || 'https://qstash.upstash.io').trim().replace(/\/+$/, ''),
+    token: cleanEnv(process.env.QSTASH_TOKEN),
+    baseUrl: cleanEnv(process.env.QSTASH_URL || 'https://qstash.upstash.io').replace(/\/+$/, ''),
   };
 }
 

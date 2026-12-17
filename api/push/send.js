@@ -47,8 +47,14 @@ module.exports = async function handler(req, res) {
   } catch (err) {
     const statusCode = err && typeof err === 'object' ? err.statusCode : undefined;
     if (statusCode === 404 || statusCode === 410) {
-      return res.status(200).json({ ok: false, expired: true });
+      return res.status(200).json({ ok: false, expired: true, statusCode });
     }
-    return res.status(500).json({ ok: false, error: 'Failed to send push notification' });
+    const rawDetail = err && typeof err === 'object' ? err.body || err.message : '';
+    return res.status(500).json({
+      ok: false,
+      error: 'Failed to send push notification',
+      statusCode,
+      detail: String(rawDetail || '').slice(0, 200),
+    });
   }
 };

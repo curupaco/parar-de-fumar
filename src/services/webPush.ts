@@ -36,6 +36,14 @@ type StoredJobsMap = Record<string, StoredPushJob>;
 
 let cachedConfig: WebPushServerConfig | null = null;
 
+function arraysEqual(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -118,7 +126,11 @@ async function ensureWebPushSubscriptionDetailed(): Promise<{
   }
 
   try {
-    await navigator.serviceWorker.register('/sw.js');
+    const registered = await navigator.serviceWorker.register('/sw.js', {
+      updateViaCache: 'none',
+    });
+    await registered.update().catch(() => undefined);
+
     const readyReg = await Promise.race([
       navigator.serviceWorker.ready,
       new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000)),
@@ -128,9 +140,17 @@ async function ensureWebPushSubscriptionDetailed(): Promise<{
       return { subscription: null, error: 'Service Worker não ficou ativo' };
     }
 
+    const appServerKey = urlBase64ToUint8Array(config.publicKey);
     let sub = await reg.pushManager.getSubscription();
+    if (sub && sub.options?.applicationServerKey) {
+      const existingKey = new Uint8Array(sub.options.applicationServerKey);
+      if (!arraysEqual(existingKey, appServerKey)) {
+        await sub.unsubscribe().catch(() => undefined);
+        sub = null;
+      }
+    }
+
     if (!sub) {
-      const appServerKey = urlBase64ToUint8Array(config.publicKey);
       try {
         sub = await reg.pushManager.subscribe({
           userVisibleOnly: true,
