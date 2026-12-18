@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
 import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
-import { COLORS, RADII, SPACING } from '@/constants/theme';
+import { RADII, SPACING, ThemeColors, getCardShadow } from '@/constants/theme';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { ChartDayData } from '@/types/app';
 
 interface WeeklyBarChartProps {
@@ -15,6 +16,8 @@ const BOTTOM_PAD = 26;
 const PLOT_HEIGHT = CHART_HEIGHT - TOP_PAD - BOTTOM_PAD;
 
 export function WeeklyBarChart({ days, dailyLimit }: WeeklyBarChartProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [width, setWidth] = useState(300);
 
   const handleLayout = (e: LayoutChangeEvent) => {
@@ -43,15 +46,15 @@ export function WeeklyBarChart({ days, dailyLimit }: WeeklyBarChartProps) {
         <Text style={styles.title}>Últimos 7 dias</Text>
         <View style={styles.legend}>
           <View style={styles.legendItem}>
-            <View style={[styles.dot, { backgroundColor: COLORS.green }]} />
+            <View style={[styles.dot, { backgroundColor: colors.green }]} />
             <Text style={styles.legendText}>No tempo</Text>
           </View>
           <View style={styles.legendItem}>
-            <View style={[styles.dot, { backgroundColor: COLORS.red }]} />
+            <View style={[styles.dot, { backgroundColor: colors.red }]} />
             <Text style={styles.legendText}>Fraquejada</Text>
           </View>
           <View style={styles.legendItem}>
-            <View style={[styles.dot, { backgroundColor: COLORS.gold }]} />
+            <View style={[styles.dot, { backgroundColor: colors.gold }]} />
             <Text style={styles.legendText}>Meta</Text>
           </View>
         </View>
@@ -59,28 +62,38 @@ export function WeeklyBarChart({ days, dailyLimit }: WeeklyBarChartProps) {
 
       <View onLayout={handleLayout} style={styles.svgContainer}>
         <Svg width={width} height={CHART_HEIGHT}>
-          {/* Baseline */}
           <Line
             x1={8}
             y1={TOP_PAD + PLOT_HEIGHT}
             x2={width - 8}
             y2={TOP_PAD + PLOT_HEIGHT}
-            stroke="rgba(255,255,255,0.1)"
+            stroke={colors.borderStrong}
             strokeWidth={1}
           />
 
-          {/* Daily limit dashed line */}
           {limitY !== null ? (
-            <Line
-              x1={8}
-              y1={limitY}
-              x2={width - 8}
-              y2={limitY}
-              stroke={COLORS.gold}
-              strokeWidth={1.5}
-              strokeDasharray="5,4"
-              opacity={0.75}
-            />
+            <>
+              <Line
+                x1={8}
+                y1={limitY}
+                x2={width - 8}
+                y2={limitY}
+                stroke={colors.gold}
+                strokeWidth={1.5}
+                strokeDasharray="5,4"
+                opacity={0.75}
+              />
+              <SvgText
+                x={width - 10}
+                y={Math.max(11, limitY - 4)}
+                fill={colors.gold}
+                fontSize={10}
+                fontWeight="700"
+                textAnchor="end"
+              >
+                {`meta ${dailyLimit}`}
+              </SvgText>
+            </>
           ) : null}
 
           {days.map((day, idx) => {
@@ -97,17 +110,15 @@ export function WeeklyBarChart({ days, dailyLimit }: WeeklyBarChartProps) {
 
             return (
               <React.Fragment key={day.dateKey}>
-                {/* Empty placeholder track */}
                 <Rect
                   x={barX}
                   y={TOP_PAD}
                   width={barWidth}
                   height={PLOT_HEIGHT}
                   rx={6}
-                  fill="rgba(255,255,255,0.03)"
+                  fill={colors.trackBg}
                 />
 
-                {/* On-time segment */}
                 {onTimeHeight > 0 ? (
                   <Rect
                     x={barX}
@@ -115,11 +126,10 @@ export function WeeklyBarChart({ days, dailyLimit }: WeeklyBarChartProps) {
                     width={barWidth}
                     height={onTimeHeight}
                     rx={slipHeight > 0 ? 0 : 6}
-                    fill={COLORS.green}
+                    fill={colors.green}
                   />
                 ) : null}
 
-                {/* Slip segment stacked on top */}
                 {slipHeight > 0 ? (
                   <Rect
                     x={barX}
@@ -127,16 +137,15 @@ export function WeeklyBarChart({ days, dailyLimit }: WeeklyBarChartProps) {
                     width={barWidth}
                     height={slipHeight}
                     rx={6}
-                    fill={COLORS.red}
+                    fill={colors.red}
                   />
                 ) : null}
 
-                {/* Count label */}
                 {day.totalSmoked > 0 ? (
                   <SvgText
                     x={centerX}
                     y={Math.max(12, labelY)}
-                    fill={COLORS.textPrimary}
+                    fill={colors.textPrimary}
                     fontSize={11}
                     fontWeight="700"
                     textAnchor="middle"
@@ -145,11 +154,10 @@ export function WeeklyBarChart({ days, dailyLimit }: WeeklyBarChartProps) {
                   </SvgText>
                 ) : null}
 
-                {/* Weekday label */}
                 <SvgText
                   x={centerX}
                   y={CHART_HEIGHT - 6}
-                  fill={day.isToday ? COLORS.greenLight : COLORS.textSecondary}
+                  fill={day.isToday ? colors.greenLight : colors.textSecondary}
                   fontSize={11}
                   fontWeight={day.isToday ? '800' : '600'}
                   textAnchor="middle"
@@ -165,49 +173,51 @@ export function WeeklyBarChart({ days, dailyLimit }: WeeklyBarChartProps) {
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.lg,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: SPACING.sm,
-    flexWrap: 'wrap',
-    gap: SPACING.sm,
-  },
-  title: {
-    color: COLORS.textPrimary,
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  legend: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-  },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  legendText: {
-    color: COLORS.textSecondary,
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  svgContainer: {
-    width: '100%',
-    height: CHART_HEIGHT,
-  },
-});
+const createStyles = (colors: ThemeColors, isDark: boolean) =>
+  StyleSheet.create({
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: RADII.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: SPACING.lg,
+      ...getCardShadow(isDark),
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: SPACING.sm,
+      flexWrap: 'wrap',
+      gap: SPACING.sm,
+    },
+    title: {
+      color: colors.textPrimary,
+      fontSize: 16,
+      fontWeight: '800',
+    },
+    legend: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.md,
+    },
+    legendItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+    },
+    dot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+    },
+    legendText: {
+      color: colors.textSecondary,
+      fontSize: 11,
+      fontWeight: '600',
+    },
+    svgContainer: {
+      width: '100%',
+      height: CHART_HEIGHT,
+    },
+  });

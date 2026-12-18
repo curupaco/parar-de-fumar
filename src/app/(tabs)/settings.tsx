@@ -14,9 +14,18 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { ConfirmModal } from '@/components/ConfirmModal';
+import { ScreenHeader } from '@/components/ScreenHeader';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { StepperField } from '@/components/StepperField';
-import { COLORS, RADII, SPACING } from '@/constants/theme';
+import {
+  APP_MAX_WIDTH,
+  RADII,
+  SPACING,
+  ThemeColors,
+  getCardShadow,
+} from '@/constants/theme';
 import { useApp } from '@/context/AppContext';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { exportBackupFile, pickAndParseBackupFile } from '@/services/backup';
 import { lightTap, successCelebration } from '@/services/haptics';
 import {
@@ -35,6 +44,8 @@ import { formatInterval, getIntervalMinutes } from '@/utils/calculations';
 
 export default function SettingsScreen() {
   const { data, smokingStatus, updateProfile, restoreBackupData, resetAllData } = useApp();
+  const { mode, colors, setThemeMode } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
 
   const [editingPrice, setEditingPrice] = useState<string | null>(null);
@@ -208,285 +219,352 @@ export default function SettingsScreen() {
     });
   };
 
+  const notifBadge =
+    permStatus === 'granted'
+      ? {
+          label: webPushStatus === 'ready' ? 'Push ativo' : 'Ativas',
+          color: colors.greenLight,
+          bg: colors.greenSoft,
+        }
+      : permStatus === 'denied'
+        ? { label: 'Bloqueadas', color: colors.redLight, bg: colors.redSoft }
+        : { label: 'Pendente', color: colors.gold, bg: colors.goldSoft };
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <AmbientBackdrop accent="green" />
       <ScrollView
+        style={styles.scrollView}
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        bounces={false}
+        alwaysBounceVertical={false}
+        overScrollMode="never"
       >
-        <Text style={styles.screenTitle}>Ajustes</Text>
-        <Text style={styles.screenSub}>
-          Personalize sua meta, economia e notificações
-        </Text>
-
-        {/* Display Name */}
-        <View style={styles.nameCard}>
-          <Text style={styles.priceLabel}>Seu nome (opcional)</Text>
-          <TextInput
-            value={data.profile.displayName ?? ''}
-            onChangeText={(text) => updateProfile({ displayName: text })}
-            placeholder="Como quer ser chamado"
-            placeholderTextColor={COLORS.textMuted}
-            style={styles.nameInput}
+        <View style={styles.innerContainer}>
+          <ScreenHeader
+            title="Ajustes"
+            subtitle="Personalize sua meta, tema e alertas"
           />
-        </View>
 
-        {/* Routine & Interval */}
-        <Text style={styles.sectionTitle}>ROTINA E META DIÁRIA</Text>
-
-        <StepperField
-          label="Horas acordado por dia"
-          value={data.profile.awakeHours}
-          min={8}
-          max={22}
-          unit="h"
-          onChange={(v) => updateProfile({ awakeHours: v })}
-        />
-
-        <StepperField
-          label="Meta de cigarros por dia"
-          value={data.profile.dailyLimit}
-          min={0}
-          max={40}
-          unit="unid"
-          onChange={(v) => updateProfile({ dailyLimit: v })}
-        />
-
-        <View style={styles.intervalBanner}>
-          <Ionicons name="time-outline" size={20} color={COLORS.greenLight} />
-          <Text style={styles.intervalBannerText}>
-            {data.profile.dailyLimit > 0
-              ? `Tempo calculado: ${formatInterval(intervalMinutes)} por cigarro`
-              : 'Meta zero cigarros/dia ativa!'}
-          </Text>
-        </View>
-
-        {/* Financial Baseline */}
-        <Text style={styles.sectionTitle}>CÁLCULO DE ECONOMIA</Text>
-
-        <StepperField
-          label="Fumava antes por dia"
-          value={data.profile.baselineDailyCigarettes}
-          min={1}
-          max={60}
-          unit="unid"
-          onChange={(v) => updateProfile({ baselineDailyCigarettes: v })}
-        />
-
-        <View style={styles.priceCard}>
-          <Text style={styles.priceLabel}>Preço do maço (R$)</Text>
-          <TextInput
-            value={editingPrice ?? String(data.profile.packPrice)}
-            onChangeText={handlePackPriceChange}
-            onBlur={() => setEditingPrice(null)}
-            keyboardType="decimal-pad"
-            placeholder="12,00"
-            placeholderTextColor={COLORS.textMuted}
-            style={styles.priceInput}
+          {/* Appearance */}
+          <Text style={styles.sectionTitle}>APARÊNCIA</Text>
+          <SegmentedControl
+            value={mode}
+            onChange={setThemeMode}
+            options={[
+              { key: 'dark', label: '🌙 Escuro' },
+              { key: 'light', label: '☀️ Claro' },
+            ]}
           />
-        </View>
 
-        <StepperField
-          label="Cigarros por maço"
-          value={data.profile.cigarettesPerPack}
-          min={10}
-          max={30}
-          unit="unid"
-          onChange={(v) => updateProfile({ cigarettesPerPack: v })}
-        />
-
-        {/* Alternatives (Optional) */}
-        <Text style={styles.sectionTitle}>ALTERNATIVAS (OPCIONAL)</Text>
-
-        <View style={styles.card}>
-          <View style={styles.switchRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.cardTitle}>Controlar alternativas</Text>
-              <Text style={styles.cardSub}>
-                Ex.: maconha, ervas ou vape — normalmente 1 a 2x/dia
-              </Text>
-            </View>
-            <Switch
-              value={data.profile.alternativesEnabled}
-              onValueChange={(val) => {
-                void lightTap();
-                updateProfile({ alternativesEnabled: val });
-              }}
-              trackColor={{ false: '#334155', true: COLORS.purple }}
-              thumbColor={data.profile.alternativesEnabled ? '#C4B5FD' : '#94A3B8'}
+          {/* Profile */}
+          <Text style={styles.sectionTitle}>PERFIL</Text>
+          <View style={styles.nameCard}>
+            <Text style={styles.priceLabel}>Seu nome (opcional)</Text>
+            <TextInput
+              value={data.profile.displayName ?? ''}
+              onChangeText={(text) => updateProfile({ displayName: text })}
+              placeholder="Como quer ser chamado"
+              placeholderTextColor={colors.textMuted}
+              style={styles.nameInput}
             />
           </View>
 
-          {data.profile.alternativesEnabled ? (
-            <>
-              <View style={styles.divider} />
-              <Text style={styles.cardTitle}>Nome exibido</Text>
-              <View style={styles.chipsRow}>
-                {altLabelPresets.map((preset) => {
-                  const active = data.profile.alternativeLabel === preset;
-                  return (
+          {/* Routine & Interval */}
+          <Text style={styles.sectionTitle}>ROTINA E META DIÁRIA</Text>
+
+          <StepperField
+            label="Horas acordado por dia"
+            value={data.profile.awakeHours}
+            min={8}
+            max={22}
+            unit="h"
+            onChange={(v) => updateProfile({ awakeHours: v })}
+          />
+
+          <StepperField
+            label="Meta de cigarros por dia"
+            value={data.profile.dailyLimit}
+            min={0}
+            max={40}
+            unit="unid"
+            onChange={(v) => updateProfile({ dailyLimit: v })}
+          />
+
+          <View style={styles.intervalBanner}>
+            <Ionicons name="time-outline" size={20} color={colors.greenLight} />
+            <Text style={styles.intervalBannerText}>
+              {data.profile.dailyLimit > 0
+                ? `Tempo calculado: ${formatInterval(intervalMinutes)} por cigarro`
+                : 'Meta zero cigarros/dia ativa!'}
+            </Text>
+          </View>
+
+          {/* Financial Baseline */}
+          <Text style={styles.sectionTitle}>CÁLCULO DE ECONOMIA</Text>
+
+          <StepperField
+            label="Fumava antes por dia"
+            value={data.profile.baselineDailyCigarettes}
+            min={1}
+            max={60}
+            unit="unid"
+            onChange={(v) => updateProfile({ baselineDailyCigarettes: v })}
+          />
+
+          <View style={styles.priceCard}>
+            <Text style={styles.priceLabel}>Preço do maço (R$)</Text>
+            <TextInput
+              value={editingPrice ?? String(data.profile.packPrice)}
+              onChangeText={handlePackPriceChange}
+              onBlur={() => setEditingPrice(null)}
+              keyboardType="decimal-pad"
+              placeholder="12,00"
+              placeholderTextColor={colors.textMuted}
+              style={styles.priceInput}
+            />
+          </View>
+
+          <StepperField
+            label="Cigarros por maço"
+            value={data.profile.cigarettesPerPack}
+            min={10}
+            max={30}
+            unit="unid"
+            onChange={(v) => updateProfile({ cigarettesPerPack: v })}
+          />
+
+          {/* Alternatives */}
+          <Text style={styles.sectionTitle}>ALTERNATIVAS (OPCIONAL)</Text>
+
+          <View style={styles.card}>
+            <View style={styles.switchRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.cardTitle}>Controlar alternativas</Text>
+                <Text style={styles.cardSub}>
+                  Ex.: maconha, ervas ou vape — normalmente 1 a 2x/dia
+                </Text>
+              </View>
+              <Switch
+                value={data.profile.alternativesEnabled}
+                onValueChange={(val) => {
+                  void lightTap();
+                  updateProfile({ alternativesEnabled: val });
+                }}
+                trackColor={{ false: colors.trackBg, true: colors.purple }}
+                thumbColor={
+                  data.profile.alternativesEnabled ? '#C4B5FD' : colors.textMuted
+                }
+              />
+            </View>
+
+            {data.profile.alternativesEnabled ? (
+              <>
+                <View style={styles.divider} />
+
+                <View style={styles.altFieldWrap}>
+                  <Text style={styles.altFieldLabel}>Nome na tela inicial</Text>
+                  <TextInput
+                    value={data.profile.alternativeLabel}
+                    onChangeText={(text) =>
+                      updateProfile({ alternativeLabel: text || 'Alternativo' })
+                    }
+                    placeholder="Ex: Maconha, Vape, Erva"
+                    placeholderTextColor={colors.textMuted}
+                    style={styles.altInput}
+                  />
+                  <View style={styles.altPresetsRow}>
+                    {altLabelPresets.map((preset) => {
+                      const active = data.profile.alternativeLabel === preset;
+                      return (
+                        <Pressable
+                          key={preset}
+                          onPress={() => {
+                            void lightTap();
+                            updateProfile({ alternativeLabel: preset });
+                          }}
+                          style={[
+                            styles.altChip,
+                            active && styles.altChipActive,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.altChipText,
+                              active && styles.altChipTextActive,
+                            ]}
+                          >
+                            {preset}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={styles.divider} />
+
+                <View style={styles.altLimitRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.cardTitle}>Limite por dia</Text>
+                    <Text style={styles.cardSub}>
+                      {data.profile.alternativeDailyLimit > 1
+                        ? `Intervalo: ${formatInterval(altIntervalMinutes)}`
+                        : '1x por dia'}
+                    </Text>
+                  </View>
+                  <View style={styles.miniStepper}>
                     <Pressable
-                      key={preset}
                       onPress={() => {
                         void lightTap();
-                        updateProfile({ alternativeLabel: preset });
+                        updateProfile({
+                          alternativeDailyLimit: Math.max(
+                            1,
+                            data.profile.alternativeDailyLimit - 1
+                          ),
+                        });
                       }}
-                      style={[styles.altChip, active && styles.altChipActive]}
+                      style={styles.miniBtn}
                     >
-                      <Text
-                        style={[
-                          styles.altChipText,
-                          active && styles.altChipTextActive,
-                        ]}
-                      >
-                        {preset}
-                      </Text>
+                      <Ionicons name="remove" size={18} color={colors.textPrimary} />
                     </Pressable>
-                  );
-                })}
-              </View>
-              <TextInput
-                value={data.profile.alternativeLabel}
-                onChangeText={(text) => updateProfile({ alternativeLabel: text })}
-                onBlur={() => {
-                  if (!data.profile.alternativeLabel.trim()) {
-                    updateProfile({ alternativeLabel: 'Alternativo' });
-                  }
-                }}
-                placeholder="Ex: Maconha, Erva..."
-                placeholderTextColor={COLORS.textMuted}
-                style={styles.altInput}
-              />
-            </>
-          ) : null}
-        </View>
-
-        {data.profile.alternativesEnabled ? (
-          <>
-            <StepperField
-              label={`Meta diária (${data.profile.alternativeLabel || 'Alternativo'})`}
-              subtitle="Quantas vezes ao dia no máximo"
-              value={data.profile.alternativeDailyLimit}
-              min={0}
-              max={10}
-              unit="unid"
-              presets={[0, 1, 2, 3]}
-              onChange={(v) => updateProfile({ alternativeDailyLimit: v })}
-            />
-            <View style={[styles.intervalBanner, styles.altBanner]}>
-              <Ionicons name="leaf-outline" size={18} color="#C4B5FD" />
-              <Text style={[styles.intervalBannerText, { color: '#C4B5FD' }]}>
-                {data.profile.alternativeDailyLimit === 0
-                  ? 'Meta zero hoje — foco total!'
-                  : data.profile.alternativeDailyLimit === 1
-                    ? '1 uso liberado por dia (vira às 00:00)'
-                    : `Tempo calculado: ${formatInterval(altIntervalMinutes)} entre usos`}
-              </Text>
-            </View>
-          </>
-        ) : null}
-
-        {/* Notifications */}
-        <Text style={styles.sectionTitle}>NOTIFICAÇÕES</Text>
-
-        <View style={styles.card}>
-          <View style={styles.notifTopRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.cardTitle}>Status das notificações</Text>
-              <Text style={styles.cardSub}>
-                {permStatus === 'granted'
-                  ? Platform.OS === 'web'
-                    ? webPushStatus === 'ready'
-                      ? 'Push em segundo plano ativo — avisa mesmo com a tela apagada'
-                      : webPushStatus === 'server_unconfigured'
-                        ? 'Ativas com o app aberto (configure VAPID + QStash na Vercel para tela apagada)'
-                        : 'Ativas para remédios, patches e metas'
-                    : 'Ativas para remédios, patches e metas'
-                  : permStatus === 'denied'
-                    ? 'Bloqueadas no navegador — libere nas configurações do site'
-                    : permStatus === 'web'
-                      ? 'No iPhone, adicione à Tela de Início para ativar notificações'
-                      : 'Toque em Ativar para liberar os avisos'}
-              </Text>
-            </View>
-            {permStatus !== 'web' ? (
-              <Pressable onPress={handleEnableNotifications} style={styles.testBtn}>
-                <Text style={styles.testBtnText}>
-                  {permStatus === 'granted' ? 'Testar' : 'Ativar'}
-                </Text>
-              </Pressable>
+                    <Text style={styles.miniVal}>
+                      {data.profile.alternativeDailyLimit}
+                    </Text>
+                    <Pressable
+                      onPress={() => {
+                        void lightTap();
+                        updateProfile({
+                          alternativeDailyLimit: Math.min(
+                            10,
+                            data.profile.alternativeDailyLimit + 1
+                          ),
+                        });
+                      }}
+                      style={styles.miniBtn}
+                    >
+                      <Ionicons name="add" size={18} color={colors.textPrimary} />
+                    </Pressable>
+                  </View>
+                </View>
+              </>
             ) : null}
           </View>
 
-          <View style={styles.divider} />
+          {/* Notifications */}
+          <Text style={styles.sectionTitle}>NOTIFICAÇÕES</Text>
 
-          <View style={styles.switchRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.cardTitle}>Avisar quando ficar verde</Text>
-              <Text style={styles.cardSub}>
-                Desligado por padrão para evitar gatilhos se você esqueceu de fumar.
-              </Text>
+          <View style={styles.card}>
+            <View style={styles.notifTopRow}>
+              <View style={{ flex: 1, gap: 4 }}>
+                <View style={styles.notifTitleRow}>
+                  <Text style={styles.cardTitle}>Status das notificações</Text>
+                  <View style={[styles.statusBadge, { backgroundColor: notifBadge.bg }]}>
+                    <Text style={[styles.statusBadgeText, { color: notifBadge.color }]}>
+                      {notifBadge.label}
+                    </Text>
+                  </View>
+                </View>
+                <Text style={styles.cardSub}>
+                  {permStatus === 'granted'
+                    ? Platform.OS === 'web'
+                      ? webPushStatus === 'ready'
+                        ? 'Push em segundo plano ativo — avisa mesmo com a tela apagada'
+                        : webPushStatus === 'server_unconfigured'
+                          ? 'Ativas com o app aberto (configure VAPID + QStash na Vercel para tela apagada)'
+                          : 'Ativas para remédios, patches e metas'
+                      : 'Ativas para remédios, patches e metas'
+                    : permStatus === 'denied'
+                      ? 'Bloqueadas no navegador — libere nas configurações do site'
+                      : permStatus === 'web'
+                        ? 'No iPhone, adicione à Tela de Início para ativar notificações'
+                        : 'Toque em Ativar para liberar os avisos'}
+                </Text>
+              </View>
+              {permStatus !== 'web' ? (
+                <Pressable onPress={handleEnableNotifications} style={styles.testBtn}>
+                  <Text style={styles.testBtnText}>
+                    {permStatus === 'granted' ? 'Testar' : 'Ativar'}
+                  </Text>
+                </Pressable>
+              ) : null}
             </View>
-            <Switch
-              value={data.profile.notifyOnCigaretteReady}
-              onValueChange={handleToggleCigaretteNotif}
-              trackColor={{ false: '#334155', true: COLORS.greenDark }}
-              thumbColor={
-                data.profile.notifyOnCigaretteReady ? COLORS.greenLight : '#94A3B8'
-              }
-            />
+
+            <View style={styles.divider} />
+
+            <View style={styles.switchRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.cardTitle}>Avisar quando ficar verde</Text>
+                <Text style={styles.cardSub}>
+                  Desligado por padrão para evitar gatilhos se você esqueceu de fumar.
+                </Text>
+              </View>
+              <Switch
+                value={data.profile.notifyOnCigaretteReady}
+                onValueChange={handleToggleCigaretteNotif}
+                trackColor={{ false: colors.trackBg, true: colors.greenDark }}
+                thumbColor={
+                  data.profile.notifyOnCigaretteReady ? colors.greenLight : colors.textMuted
+                }
+              />
+            </View>
           </View>
-        </View>
 
-        {/* Backup */}
-        <Text style={styles.sectionTitle}>BACKUP DE DADOS</Text>
+          {/* Backup & Data */}
+          <Text style={styles.sectionTitle}>BACKUP E DADOS</Text>
 
-        <View style={styles.card}>
-          <Pressable onPress={() => void handleExportBackup()} style={styles.actionRow}>
-            <Ionicons name="cloud-upload-outline" size={18} color={COLORS.cyan} />
-            <Text style={styles.actionText}>Exportar backup (.json)</Text>
-            <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
-          </Pressable>
+          <View style={styles.card}>
+            <Pressable onPress={() => void handleExportBackup()} style={styles.actionRow}>
+              <Ionicons name="cloud-upload-outline" size={18} color={colors.cyan} />
+              <Text style={styles.actionText}>Exportar backup (.json)</Text>
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            </Pressable>
 
-          <View style={styles.divider} />
+            <View style={styles.divider} />
 
-          <Pressable onPress={() => void handleImportBackup()} style={styles.actionRow}>
-            <Ionicons name="cloud-download-outline" size={18} color={COLORS.greenLight} />
-            <Text style={styles.actionText}>Restaurar backup (.json)</Text>
-            <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
-          </Pressable>
-        </View>
+            <Pressable onPress={() => void handleImportBackup()} style={styles.actionRow}>
+              <Ionicons name="cloud-download-outline" size={18} color={colors.greenLight} />
+              <Text style={styles.actionText}>Restaurar backup (.json)</Text>
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            </Pressable>
 
-        {/* Danger Zone */}
-        <Text style={styles.sectionTitle}>CONTA E DADOS</Text>
+            <View style={styles.divider} />
 
-        <View style={styles.card}>
-          <Pressable
-            onPress={() => router.push('/onboarding')}
-            style={styles.actionRow}
-          >
-            <Ionicons name="refresh" size={18} color={COLORS.textPrimary} />
-            <Text style={styles.actionText}>Refazer configuração inicial</Text>
-            <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
-          </Pressable>
+            <Pressable onPress={() => router.push('/conheca')} style={styles.actionRow}>
+              <Ionicons name="information-circle-outline" size={18} color={colors.textPrimary} />
+              <Text style={styles.actionText}>Sobre o app (página inicial)</Text>
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            </Pressable>
 
-          <View style={styles.divider} />
+            <View style={styles.divider} />
 
-          <Pressable onPress={handleResetAll} style={styles.actionRow}>
-            <Ionicons name="trash-outline" size={18} color={COLORS.redLight} />
-            <Text style={[styles.actionText, { color: COLORS.redLight }]}>
-              Apagar todo o histórico
+            <Pressable
+              onPress={() => router.push('/onboarding')}
+              style={styles.actionRow}
+            >
+              <Ionicons name="refresh" size={18} color={colors.textPrimary} />
+              <Text style={styles.actionText}>Refazer configuração inicial</Text>
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            </Pressable>
+
+            <View style={styles.divider} />
+
+            <Pressable onPress={handleResetAll} style={styles.actionRow}>
+              <Ionicons name="trash-outline" size={18} color={colors.redLight} />
+              <Text style={[styles.actionText, { color: colors.redLight }]}>
+                Apagar todo o histórico
+              </Text>
+            </Pressable>
+          </View>
+
+          <View style={styles.aboutCard}>
+            <Ionicons name="heart" size={16} color={colors.greenLight} />
+            <Text style={styles.aboutText}>
+              100% gratuito, sem anúncios e com seus dados salvos apenas no seu aparelho 🔒. Apoio comportamental — não substitui acompanhamento médico.
             </Text>
-          </Pressable>
-        </View>
-
-        <View style={styles.aboutCard}>
-          <Ionicons name="heart" size={16} color={COLORS.greenLight} />
-          <Text style={styles.aboutText}>
-            100% gratuito, sem anúncios e com seus dados salvos apenas no seu aparelho 🔒. Apoio comportamental — não substitui acompanhamento médico.
-          </Text>
+          </View>
         </View>
       </ScrollView>
 
@@ -510,210 +588,264 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: COLORS.bg,
-  },
-  scroll: {
-    padding: SPACING.xl,
-    paddingBottom: 48,
-    gap: SPACING.md,
-  },
-  screenTitle: {
-    color: COLORS.textPrimary,
-    fontSize: 26,
-    fontWeight: '900',
-  },
-  screenSub: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-    marginTop: -4,
-    marginBottom: 4,
-  },
-  sectionTitle: {
-    color: COLORS.textMuted,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1,
-    marginTop: 8,
-  },
-  intervalBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    backgroundColor: COLORS.greenSoft,
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.35)',
-    borderRadius: RADII.md,
-    padding: SPACING.md,
-  },
-  intervalBannerText: {
-    color: COLORS.greenLight,
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  priceCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: COLORS.surface,
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.lg,
-    gap: SPACING.md,
-  },
-  priceLabel: {
-    color: COLORS.textPrimary,
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  priceInput: {
-    width: 110,
-    backgroundColor: COLORS.bg,
-    borderWidth: 1,
-    borderColor: COLORS.borderStrong,
-    borderRadius: RADII.md,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    color: COLORS.textPrimary,
-    fontSize: 16,
-    fontWeight: '800',
-    textAlign: 'right',
-  },
-  nameCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.lg,
-    gap: SPACING.sm,
-  },
-  nameInput: {
-    backgroundColor: COLORS.bg,
-    borderWidth: 1,
-    borderColor: COLORS.borderStrong,
-    borderRadius: RADII.md,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    color: COLORS.textPrimary,
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  card: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.lg,
-    gap: SPACING.md,
-  },
-  notifTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-  },
-  cardTitle: {
-    color: COLORS.textPrimary,
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  cardSub: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    lineHeight: 17,
-    marginTop: 2,
-  },
-  testBtn: {
-    backgroundColor: COLORS.cyanSoft,
-    borderWidth: 1,
-    borderColor: COLORS.cyan,
-    borderRadius: RADII.md,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  testBtnText: {
-    color: COLORS.cyan,
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: COLORS.border,
-  },
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-    paddingVertical: 4,
-  },
-  actionText: {
-    flex: 1,
-    color: COLORS.textPrimary,
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  aboutCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.md,
-    marginTop: 4,
-  },
-  aboutText: {
-    flex: 1,
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  chipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: SPACING.sm,
-  },
-  altChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: RADII.pill,
-    backgroundColor: COLORS.bg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  altChipActive: {
-    backgroundColor: COLORS.purpleSoft,
-    borderColor: COLORS.purple,
-  },
-  altChipText: {
-    color: COLORS.textSecondary,
-    fontSize: 12.5,
-    fontWeight: '700',
-  },
-  altChipTextActive: {
-    color: '#DDD6FE',
-  },
-  altInput: {
-    backgroundColor: COLORS.bg,
-    borderWidth: 1,
-    borderColor: COLORS.borderStrong,
-    borderRadius: RADII.md,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    color: COLORS.textPrimary,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  altBanner: {
-    backgroundColor: COLORS.purpleSoft,
-    borderColor: 'rgba(139, 92, 246, 0.35)',
-  },
-});
+const createStyles = (colors: ThemeColors, isDark: boolean) =>
+  StyleSheet.create({
+    safeArea: {
+      flex: 1,
+      backgroundColor: colors.bg,
+      overflow: 'hidden',
+    },
+    scrollView: {
+      flex: 1,
+    },
+    scroll: {
+      padding: SPACING.xl,
+      paddingBottom: 40,
+    },
+    innerContainer: {
+      width: '100%',
+      maxWidth: APP_MAX_WIDTH,
+      alignSelf: 'center',
+      gap: SPACING.md,
+    },
+    sectionTitle: {
+      color: colors.textMuted,
+      fontSize: 11,
+      fontWeight: '800',
+      letterSpacing: 1,
+      marginTop: 6,
+    },
+    intervalBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.sm,
+      backgroundColor: colors.greenSoft,
+      borderWidth: 1,
+      borderColor: 'rgba(16, 185, 129, 0.35)',
+      borderRadius: RADII.md,
+      padding: SPACING.md,
+    },
+    intervalBannerText: {
+      color: colors.greenLight,
+      fontSize: 13,
+      fontWeight: '800',
+    },
+    nameCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: SPACING.md,
+      backgroundColor: colors.surface,
+      borderRadius: RADII.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: SPACING.lg,
+      ...getCardShadow(isDark),
+    },
+    nameInput: {
+      flex: 1,
+      maxWidth: 190,
+      backgroundColor: colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      borderRadius: RADII.md,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      color: colors.textPrimary,
+      fontSize: 15,
+      fontWeight: '700',
+      textAlign: 'right',
+    },
+    priceCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: colors.surface,
+      borderRadius: RADII.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: SPACING.lg,
+      ...getCardShadow(isDark),
+    },
+    priceLabel: {
+      color: colors.textPrimary,
+      fontSize: 15,
+      fontWeight: '700',
+    },
+    priceInput: {
+      minWidth: 96,
+      backgroundColor: colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      borderRadius: RADII.md,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      color: colors.textPrimary,
+      fontSize: 17,
+      fontWeight: '800',
+      textAlign: 'right',
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: RADII.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: SPACING.lg,
+      gap: SPACING.md,
+      ...getCardShadow(isDark),
+    },
+    notifTopRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.md,
+    },
+    notifTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: SPACING.sm,
+    },
+    statusBadge: {
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: RADII.pill,
+    },
+    statusBadgeText: {
+      fontSize: 11,
+      fontWeight: '800',
+    },
+    cardTitle: {
+      color: colors.textPrimary,
+      fontSize: 15,
+      fontWeight: '700',
+    },
+    cardSub: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      lineHeight: 17,
+    },
+    testBtn: {
+      backgroundColor: colors.cyanSoft,
+      borderWidth: 1,
+      borderColor: colors.cyan,
+      borderRadius: RADII.pill,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+    },
+    testBtnText: {
+      color: colors.cyan,
+      fontSize: 12.5,
+      fontWeight: '800',
+    },
+    divider: {
+      height: 1,
+      backgroundColor: colors.border,
+    },
+    switchRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.md,
+    },
+    actionRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.md,
+      paddingVertical: 4,
+    },
+    actionText: {
+      flex: 1,
+      color: colors.textPrimary,
+      fontSize: 15,
+      fontWeight: '600',
+    },
+    aboutCard: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: SPACING.sm,
+      backgroundColor: colors.surface,
+      borderRadius: RADII.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: SPACING.lg,
+      marginTop: 4,
+      ...getCardShadow(isDark),
+    },
+    aboutText: {
+      flex: 1,
+      color: colors.textSecondary,
+      fontSize: 12.5,
+      lineHeight: 18,
+    },
+    altFieldWrap: {
+      gap: SPACING.sm,
+    },
+    altFieldLabel: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    altInput: {
+      backgroundColor: colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      borderRadius: RADII.md,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      color: colors.textPrimary,
+      fontSize: 15,
+      fontWeight: '700',
+    },
+    altPresetsRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: SPACING.xs,
+    },
+    altChip: {
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: RADII.pill,
+      backgroundColor: colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    altChipActive: {
+      backgroundColor: colors.purpleSoft,
+      borderColor: colors.purple,
+    },
+    altChipText: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    altChipTextActive: {
+      color: colors.purple,
+      fontWeight: '700',
+    },
+    altLimitRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.md,
+    },
+    miniStepper: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.sm,
+    },
+    miniBtn: {
+      width: 34,
+      height: 34,
+      borderRadius: 10,
+      backgroundColor: colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    miniVal: {
+      color: colors.textPrimary,
+      fontSize: 17,
+      fontWeight: '800',
+      minWidth: 26,
+      textAlign: 'center',
+    },
+  });

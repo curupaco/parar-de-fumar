@@ -4,7 +4,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, LinearGradient as SvgLinearGradient, Stop } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { pickRandomVictoryMessage, VictoryMessage } from '@/constants/messages';
-import { COLORS, RADII, SPACING } from '@/constants/theme';
+import { RADII, SPACING, ThemeColors } from '@/constants/theme';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { lightTap, mediumTap, successCelebration } from '@/services/haptics';
 
 type DemoMode = 'green' | 'red' | 'craving' | 'victory' | 'slip';
@@ -13,8 +14,11 @@ const RING_SIZE = 166;
 const STROKE = 8;
 const RADIUS = (RING_SIZE - STROKE) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+const INNER = RING_SIZE - STROKE * 2 - 12;
 
 export function LandingSimulator() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [mode, setMode] = useState<DemoMode>('green');
   const [demoSmoked, setDemoSmoked] = useState(0);
   const [demoVictories, setDemoVictories] = useState(0);
@@ -62,18 +66,16 @@ export function LandingSimulator() {
       <View style={styles.phoneFrame}>
         <View style={styles.notch} />
 
-        {/* Mini KPI Header */}
         <View style={styles.miniHeader}>
           <Text style={styles.miniBrand}>SIMULAÇÃO AO VIVO</Text>
           <View style={styles.miniStatsRow}>
             <Text style={styles.miniStatText}>Hoje: {demoSmoked}/8</Text>
-            <Text style={[styles.miniStatText, { color: COLORS.greenLight }]}>
+            <Text style={[styles.miniStatText, { color: colors.greenLight }]}>
               Vitórias: {demoVictories} 🛡️
             </Text>
           </View>
         </View>
 
-        {/* Interactive Content */}
         {mode === 'green' || mode === 'red' ? (
           <View style={styles.heroWrap}>
             <Pressable
@@ -94,7 +96,7 @@ export function LandingSimulator() {
                   cx={RING_SIZE / 2}
                   cy={RING_SIZE / 2}
                   r={RADIUS}
-                  stroke="rgba(255,255,255,0.08)"
+                  stroke={colors.trackBg}
                   strokeWidth={STROKE}
                   fill="transparent"
                 />
@@ -195,207 +197,206 @@ export function LandingSimulator() {
   );
 }
 
-const INNER = RING_SIZE - STROKE * 2 - 12;
-
-const styles = StyleSheet.create({
-  container: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  phoneFrame: {
-    width: '100%',
-    maxWidth: 330,
-    minHeight: 372,
-    backgroundColor: '#0C1220',
-    borderRadius: 30,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.14)',
-    padding: SPACING.lg,
-    justifyContent: 'space-between',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 18 },
-    shadowOpacity: 0.5,
-    shadowRadius: 28,
-    elevation: 16,
-  },
-  notch: {
-    width: 68,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    alignSelf: 'center',
-    marginBottom: SPACING.sm,
-  },
-  miniHeader: {
-    gap: 4,
-  },
-  miniBrand: {
-    color: COLORS.cyan,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1,
-    textAlign: 'center',
-  },
-  miniStatsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    backgroundColor: COLORS.surface,
-    borderRadius: RADII.md,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  miniStatText: {
-    color: COLORS.textPrimary,
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  heroWrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: SPACING.md,
-  },
-  ringTouch: {
-    width: RING_SIZE,
-    height: RING_SIZE,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  svg: {
-    position: 'absolute',
-  },
-  innerCircle: {
-    width: INNER,
-    height: INNER,
-    borderRadius: INNER / 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.22)',
-  },
-  pillBadge: {
-    backgroundColor: 'rgba(0,0,0,0.28)',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: RADII.pill,
-    marginBottom: 4,
-  },
-  pillBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-  },
-  circleTitle: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: '900',
-    marginTop: 2,
-    fontVariant: ['tabular-nums'],
-  },
-  circleSub: {
-    color: 'rgba(255,255,255,0.86)',
-    fontSize: 10,
-    fontWeight: '600',
-    marginTop: 2,
-    textAlign: 'center',
-  },
-  modalCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-    borderColor: COLORS.borderStrong,
-    padding: SPACING.lg,
-    alignItems: 'center',
-    gap: 8,
-    marginVertical: SPACING.sm,
-  },
-  victoryCard: {
-    borderColor: 'rgba(16, 185, 129, 0.45)',
-  },
-  modalEyebrow: {
-    color: COLORS.redLight,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.9,
-  },
-  modalTitle: {
-    color: COLORS.textPrimary,
-    fontSize: 15,
-    fontWeight: '900',
-    textAlign: 'center',
-  },
-  modalSub: {
-    color: COLORS.textSecondary,
-    fontSize: 11.5,
-    textAlign: 'center',
-    lineHeight: 16,
-    marginBottom: 4,
-  },
-  waitBtn: {
-    width: '100%',
-    backgroundColor: COLORS.green,
-    borderRadius: RADII.md,
-    paddingVertical: 11,
-    alignItems: 'center',
-  },
-  waitBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12.5,
-    fontWeight: '900',
-  },
-  slipBtn: {
-    width: '100%',
-    backgroundColor: COLORS.redSoft,
-    borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.35)',
-    borderRadius: RADII.md,
-    paddingVertical: 9,
-    alignItems: 'center',
-  },
-  slipBtnText: {
-    color: COLORS.redLight,
-    fontSize: 11.5,
-    fontWeight: '800',
-  },
-  victoryEmoji: {
-    fontSize: 34,
-  },
-  victoryTitle: {
-    color: COLORS.textPrimary,
-    fontSize: 16,
-    fontWeight: '900',
-    textAlign: 'center',
-  },
-  victoryBody: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    lineHeight: 17,
-    textAlign: 'center',
-    marginBottom: 4,
-  },
-  footerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: SPACING.xs,
-  },
-  caption: {
-    color: COLORS.textMuted,
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  resetPill: {
-    backgroundColor: COLORS.surfaceElevated,
-    borderRadius: RADII.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  resetText: {
-    color: COLORS.textSecondary,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-});
+const createStyles = (colors: ThemeColors, isDark: boolean) =>
+  StyleSheet.create({
+    container: {
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    phoneFrame: {
+      width: '100%',
+      maxWidth: 330,
+      minHeight: 372,
+      backgroundColor: colors.surface,
+      borderRadius: 30,
+      borderWidth: 1.5,
+      borderColor: colors.borderStrong,
+      padding: SPACING.lg,
+      justifyContent: 'space-between',
+      shadowColor: colors.shadowColor,
+      shadowOffset: { width: 0, height: 18 },
+      shadowOpacity: isDark ? 0.5 : 0.14,
+      shadowRadius: 28,
+      elevation: 14,
+    },
+    notch: {
+      width: 68,
+      height: 5,
+      borderRadius: 3,
+      backgroundColor: colors.borderStrong,
+      alignSelf: 'center',
+      marginBottom: SPACING.sm,
+    },
+    miniHeader: {
+      gap: 4,
+    },
+    miniBrand: {
+      color: colors.cyan,
+      fontSize: 10,
+      fontWeight: '800',
+      letterSpacing: 1,
+      textAlign: 'center',
+    },
+    miniStatsRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      backgroundColor: colors.surfaceElevated,
+      borderRadius: RADII.md,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    miniStatText: {
+      color: colors.textPrimary,
+      fontSize: 12,
+      fontWeight: '800',
+    },
+    heroWrap: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: SPACING.md,
+    },
+    ringTouch: {
+      width: RING_SIZE,
+      height: RING_SIZE,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    svg: {
+      position: 'absolute',
+    },
+    innerCircle: {
+      width: INNER,
+      height: INNER,
+      borderRadius: INNER / 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 10,
+      borderWidth: 1,
+      borderColor: 'rgba(255,255,255,0.22)',
+    },
+    pillBadge: {
+      backgroundColor: 'rgba(0,0,0,0.26)',
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: RADII.pill,
+      marginBottom: 4,
+    },
+    pillBadgeText: {
+      color: '#FFFFFF',
+      fontSize: 9,
+      fontWeight: '800',
+      letterSpacing: 0.8,
+    },
+    circleTitle: {
+      color: '#FFFFFF',
+      fontSize: 18,
+      fontWeight: '900',
+      marginTop: 2,
+      fontVariant: ['tabular-nums'],
+    },
+    circleSub: {
+      color: 'rgba(255,255,255,0.88)',
+      fontSize: 10,
+      fontWeight: '600',
+      marginTop: 2,
+      textAlign: 'center',
+    },
+    modalCard: {
+      backgroundColor: colors.surfaceElevated,
+      borderRadius: RADII.lg,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      padding: SPACING.lg,
+      alignItems: 'center',
+      gap: 8,
+      marginVertical: SPACING.sm,
+    },
+    victoryCard: {
+      borderColor: 'rgba(16, 185, 129, 0.45)',
+    },
+    modalEyebrow: {
+      color: colors.redLight,
+      fontSize: 10,
+      fontWeight: '800',
+      letterSpacing: 0.9,
+    },
+    modalTitle: {
+      color: colors.textPrimary,
+      fontSize: 15,
+      fontWeight: '900',
+      textAlign: 'center',
+    },
+    modalSub: {
+      color: colors.textSecondary,
+      fontSize: 11.5,
+      textAlign: 'center',
+      lineHeight: 16,
+      marginBottom: 4,
+    },
+    waitBtn: {
+      width: '100%',
+      backgroundColor: colors.green,
+      borderRadius: RADII.md,
+      paddingVertical: 11,
+      alignItems: 'center',
+    },
+    waitBtnText: {
+      color: '#FFFFFF',
+      fontSize: 12.5,
+      fontWeight: '900',
+    },
+    slipBtn: {
+      width: '100%',
+      backgroundColor: colors.redSoft,
+      borderWidth: 1,
+      borderColor: 'rgba(239, 68, 68, 0.35)',
+      borderRadius: RADII.md,
+      paddingVertical: 9,
+      alignItems: 'center',
+    },
+    slipBtnText: {
+      color: colors.redLight,
+      fontSize: 11.5,
+      fontWeight: '800',
+    },
+    victoryEmoji: {
+      fontSize: 34,
+    },
+    victoryTitle: {
+      color: colors.textPrimary,
+      fontSize: 16,
+      fontWeight: '900',
+      textAlign: 'center',
+    },
+    victoryBody: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      lineHeight: 17,
+      textAlign: 'center',
+      marginBottom: 4,
+    },
+    footerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingTop: SPACING.xs,
+    },
+    caption: {
+      color: colors.textMuted,
+      fontSize: 11,
+      fontWeight: '600',
+    },
+    resetPill: {
+      backgroundColor: colors.surfaceElevated,
+      borderRadius: RADII.pill,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+    },
+    resetText: {
+      color: colors.textSecondary,
+      fontSize: 11,
+      fontWeight: '700',
+    },
+  });

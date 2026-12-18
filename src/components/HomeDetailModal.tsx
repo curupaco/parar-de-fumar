@@ -9,9 +9,10 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { getSavingsEquivalent } from '@/constants/health';
-import { COLORS, RADII, SPACING } from '@/constants/theme';
+import { APP_MAX_WIDTH, RADII, SPACING, ThemeColors } from '@/constants/theme';
 import { getTriggerMeta } from '@/constants/triggers';
 import { useApp } from '@/context/AppContext';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import {
   formatClockTime,
   formatCurrencyBRL,
@@ -29,21 +30,20 @@ export type HomeDetailType =
   | 'victories'
   | 'health';
 
+export type HomeDetailNavigationRoute =
+  | '/history'
+  | '/history?tab=summary'
+  | '/history?tab=health'
+  | '/history?tab=timeline'
+  | '/settings';
+
 interface HomeDetailModalProps {
   visible: boolean;
   detailType: HomeDetailType | null;
   track: 'tobacco' | 'alternative';
   onClose: () => void;
-  onNavigate: (route: '/history' | '/settings') => void;
+  onNavigate: (route: HomeDetailNavigationRoute) => void;
 }
-
-const MODAL_TITLES: Record<HomeDetailType, { title: string; icon: keyof typeof Ionicons.glyphMap; color: string }> = {
-  savings: { title: 'Sua Economia', icon: 'wallet', color: COLORS.gold },
-  today: { title: 'Resumo de Hoje', icon: 'today', color: COLORS.greenLight },
-  interval: { title: 'Como funciona seu ritmo', icon: 'time', color: COLORS.cyan },
-  victories: { title: 'Suas Vitórias', icon: 'shield-checkmark', color: COLORS.greenLight },
-  health: { title: 'Recuperação do Corpo', icon: 'heart', color: COLORS.greenLight },
-};
 
 export function HomeDetailModal({
   visible,
@@ -53,6 +53,8 @@ export function HomeDetailModal({
   onNavigate,
 }: HomeDetailModalProps) {
   const { data, now, smokingStatus, alternativeStatus } = useApp();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const todayKey = getLocalDateKey(now);
   const financial = useMemo(
@@ -66,7 +68,18 @@ export function HomeDetailModal({
 
   if (!visible || !detailType) return null;
 
-  const headerMeta = MODAL_TITLES[detailType];
+  const modalTitles: Record<
+    HomeDetailType,
+    { title: string; icon: keyof typeof Ionicons.glyphMap; color: string }
+  > = {
+    savings: { title: 'Sua Economia', icon: 'wallet', color: colors.gold },
+    today: { title: 'Resumo de Hoje', icon: 'today', color: colors.greenLight },
+    interval: { title: 'Como funciona seu ritmo', icon: 'time', color: colors.cyan },
+    victories: { title: 'Suas Vitórias', icon: 'shield-checkmark', color: colors.greenLight },
+    health: { title: 'Recuperação do Corpo', icon: 'heart', color: colors.greenLight },
+  };
+
+  const headerMeta = modalTitles[detailType];
   const isAlt = track === 'alternative';
   const activeStatus = isAlt ? alternativeStatus : smokingStatus;
   const altLabel = data.profile.alternativeLabel || 'Alternativo';
@@ -75,9 +88,11 @@ export function HomeDetailModal({
     ? data.profile.alternativeDailyLimit
     : data.profile.dailyLimit;
 
-  const todayLogs = (isAlt ? data.alternativeLogs : data.cigaretteLogs)
+  const todayLogsAsc = (isAlt ? data.alternativeLogs : data.cigaretteLogs)
     .filter((l) => l.dateKey === todayKey)
-    .sort((a, b) => b.timestamp - a.timestamp);
+    .sort((a, b) => a.timestamp - b.timestamp);
+  const todayLogs = [...todayLogsAsc].reverse();
+  const totalSlots = Math.max(activeLimit, todayLogsAsc.length);
 
   const onTimeToday = todayLogs.filter((l) => l.kind === 'on_time').length;
   const slipsToday = todayLogs.filter((l) => l.kind === 'slip').length;
@@ -100,15 +115,16 @@ export function HomeDetailModal({
     0
   );
 
-  const navigateAndClose = (route: '/history' | '/settings') => {
+  const navigateAndClose = (route: HomeDetailNavigationRoute) => {
     onClose();
     onNavigate(route);
   };
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={styles.sheet}>
+      <Pressable style={styles.backdrop} onPress={onClose}>
+        <Pressable style={styles.sheet} onPress={() => {}}>
+          <View style={styles.dragHandle} />
           <View style={styles.header}>
             <View style={styles.headerTitleRow}>
               <View
@@ -126,7 +142,7 @@ export function HomeDetailModal({
               <Text style={styles.headerTitle}>{headerMeta.title}</Text>
             </View>
             <Pressable onPress={onClose} style={styles.closeBtn} hitSlop={10}>
-              <Ionicons name="close" size={20} color={COLORS.textSecondary} />
+              <Ionicons name="close" size={20} color={colors.textSecondary} />
             </Pressable>
           </View>
 
@@ -138,7 +154,7 @@ export function HomeDetailModal({
               <>
                 <View style={styles.heroCard}>
                   <Text style={styles.heroEyebrow}>ECONOMIA ACUMULADA</Text>
-                  <Text style={[styles.heroValue, { color: COLORS.gold }]}>
+                  <Text style={[styles.heroValue, { color: colors.gold }]}>
                     {formatCurrencyBRL(financial.moneySaved)}
                   </Text>
                   <Text style={styles.heroSub}>
@@ -149,7 +165,7 @@ export function HomeDetailModal({
                 <View style={styles.rowsCard}>
                   <View style={styles.infoRow}>
                     <Text style={styles.rowKey}>Cigarros evitados</Text>
-                    <Text style={[styles.rowVal, { color: COLORS.greenLight }]}>
+                    <Text style={[styles.rowVal, { color: colors.greenLight }]}>
                       {financial.cigarettesAvoided} unid
                     </Text>
                   </View>
@@ -161,13 +177,13 @@ export function HomeDetailModal({
                   </View>
                   <View style={styles.infoRow}>
                     <Text style={styles.rowKey}>Projeção em 30 dias</Text>
-                    <Text style={[styles.rowVal, { color: COLORS.gold }]}>
+                    <Text style={[styles.rowVal, { color: colors.gold }]}>
                       {formatCurrencyBRL(financial.projectedMonthlySavings)}
                     </Text>
                   </View>
                   <View style={[styles.infoRow, { borderBottomWidth: 0 }]}>
                     <Text style={styles.rowKey}>Projeção em 1 ano</Text>
-                    <Text style={[styles.rowVal, { color: COLORS.gold }]}>
+                    <Text style={[styles.rowVal, { color: colors.gold }]}>
                       {formatCurrencyBRL(financial.projectedMonthlySavings * 12)}
                     </Text>
                   </View>
@@ -175,7 +191,7 @@ export function HomeDetailModal({
 
                 <View style={styles.actionsRow}>
                   <Pressable
-                    onPress={() => navigateAndClose('/history')}
+                    onPress={() => navigateAndClose('/history?tab=summary')}
                     style={styles.primaryBtn}
                   >
                     <Text style={styles.primaryBtnText}>Ver Evolução</Text>
@@ -201,17 +217,63 @@ export function HomeDetailModal({
                   </View>
                   <View style={styles.miniStat}>
                     <Text style={styles.miniLabel}>NO TEMPO</Text>
-                    <Text style={[styles.miniValue, { color: COLORS.greenLight }]}>
+                    <Text style={[styles.miniValue, { color: colors.greenLight }]}>
                       {onTimeToday}
                     </Text>
                   </View>
                   <View style={styles.miniStat}>
                     <Text style={styles.miniLabel}>FRAQUEJADAS</Text>
-                    <Text style={[styles.miniValue, { color: COLORS.redLight }]}>
+                    <Text style={[styles.miniValue, { color: colors.redLight }]}>
                       {slipsToday}
                     </Text>
                   </View>
                 </View>
+
+                {totalSlots > 0 ? (
+                  <View style={styles.dotsCard}>
+                    <View style={styles.dotsHeader}>
+                      <Text style={styles.rowVal}>
+                        {isAlt ? `${altLabel} hoje` : 'Cigarros do dia'}
+                      </Text>
+                      <Text style={styles.rowHint}>
+                        {activeStatus.smokedToday <= activeLimit
+                          ? `${Math.max(0, activeLimit - activeStatus.smokedToday)} restantes`
+                          : `${activeStatus.smokedToday - activeLimit} acima da meta`}
+                      </Text>
+                    </View>
+                    <View style={styles.dotsWrap}>
+                      {Array.from({ length: totalSlots }).map((_, idx) => {
+                        const log = todayLogsAsc[idx];
+                        const isSlip = log?.kind === 'slip';
+                        const isOnTime = log?.kind === 'on_time';
+                        return (
+                          <View
+                            key={idx}
+                            style={[
+                              styles.slotDot,
+                              isOnTime && { backgroundColor: colors.green },
+                              isSlip && { backgroundColor: colors.red },
+                            ]}
+                          />
+                        );
+                      })}
+                    </View>
+                    <View style={styles.legendRow}>
+                      <View style={styles.legendItem}>
+                        <View style={[styles.legendDot, { backgroundColor: colors.green }]} />
+                        <Text style={styles.legendText}>No tempo</Text>
+                      </View>
+                      <View style={styles.legendItem}>
+                        <View style={[styles.legendDot, { backgroundColor: colors.red }]} />
+                        <Text style={styles.legendText}>Fraquejada</Text>
+                      </View>
+                      <View style={styles.legendItem}>
+                        <View style={[styles.legendDot, { backgroundColor: colors.trackBg }]} />
+                        <Text style={styles.legendText}>Disponível</Text>
+                      </View>
+                    </View>
+                  </View>
+                ) : null}
 
                 {todayLogs.length === 0 ? (
                   <View style={styles.emptyBox}>
@@ -238,7 +300,7 @@ export function HomeDetailModal({
                           <Ionicons
                             name={isSlip ? 'alert-circle' : 'checkmark-circle'}
                             size={18}
-                            color={isSlip ? COLORS.redLight : COLORS.greenLight}
+                            color={isSlip ? colors.redLight : colors.greenLight}
                           />
                           <View style={{ flex: 1 }}>
                             <Text style={styles.rowVal}>
@@ -261,7 +323,7 @@ export function HomeDetailModal({
                 )}
 
                 <Pressable
-                  onPress={() => navigateAndClose('/history')}
+                  onPress={() => navigateAndClose('/history?tab=timeline')}
                   style={styles.primaryBtn}
                 >
                   <Text style={styles.primaryBtnText}>Ver histórico completo</Text>
@@ -273,7 +335,7 @@ export function HomeDetailModal({
               <>
                 <View style={styles.heroCard}>
                   <Text style={styles.heroEyebrow}>CÁLCULO DO SEU RITMO</Text>
-                  <Text style={[styles.heroValue, { color: COLORS.cyan }]}>
+                  <Text style={[styles.heroValue, { color: colors.cyan }]}>
                     {activeLimit === 0
                       ? 'Meta zero'
                       : activeLimit === 1
@@ -305,8 +367,8 @@ export function HomeDetailModal({
                         styles.rowVal,
                         {
                           color: activeStatus.canSmoke
-                            ? COLORS.greenLight
-                            : COLORS.redLight,
+                            ? colors.greenLight
+                            : colors.redLight,
                         },
                       ]}
                     >
@@ -335,7 +397,7 @@ export function HomeDetailModal({
                 <View style={styles.summaryStrip}>
                   <View style={styles.miniStat}>
                     <Text style={styles.miniLabel}>HOJE</Text>
-                    <Text style={[styles.miniValue, { color: COLORS.greenLight }]}>
+                    <Text style={[styles.miniValue, { color: colors.greenLight }]}>
                       {todayResistances.length} 🛡️
                     </Text>
                   </View>
@@ -347,7 +409,7 @@ export function HomeDetailModal({
                   </View>
                   <View style={styles.miniStat}>
                     <Text style={styles.miniLabel}>TEMPO EXTRA</Text>
-                    <Text style={[styles.miniValue, { color: COLORS.cyan }]}>
+                    <Text style={[styles.miniValue, { color: colors.cyan }]}>
                       +{totalBonusMinutes}m
                     </Text>
                   </View>
@@ -383,13 +445,13 @@ export function HomeDetailModal({
                         <Ionicons
                           name={
                             r.source === 'breathing'
-                              ? 'leaf'
+                              ? 'pulse-outline'
                               : r.source === 'skip_green'
                                 ? 'flash'
                                 : 'shield-checkmark'
                           }
                           size={16}
-                          color={COLORS.greenLight}
+                          color={colors.greenLight}
                         />
                         <Text style={[styles.rowVal, { flex: 1 }]}>
                           {r.source === 'breathing'
@@ -407,7 +469,7 @@ export function HomeDetailModal({
                 ) : null}
 
                 <Pressable
-                  onPress={() => navigateAndClose('/history')}
+                  onPress={() => navigateAndClose('/history?tab=health')}
                   style={styles.primaryBtn}
                 >
                   <Text style={styles.primaryBtnText}>Ver medalhas e evolução</Text>
@@ -419,7 +481,7 @@ export function HomeDetailModal({
               <>
                 <View style={styles.heroCard}>
                   <Text style={styles.heroEyebrow}>TEMPO SEM FUMAÇA</Text>
-                  <Text style={[styles.heroValue, { color: COLORS.greenLight }]}>
+                  <Text style={[styles.heroValue, { color: colors.greenLight }]}>
                     {formatDurationCompact(health.elapsedMinutes)}
                   </Text>
                   <Text style={styles.heroSub}>
@@ -441,7 +503,7 @@ export function HomeDetailModal({
                       <Ionicons
                         name={m.unlocked ? 'checkmark-circle' : m.icon}
                         size={20}
-                        color={m.unlocked ? m.color : COLORS.textMuted}
+                        color={m.unlocked ? m.color : colors.textMuted}
                       />
                       <View style={{ flex: 1, gap: 4 }}>
                         <View style={styles.milestoneTitleRow}>
@@ -476,236 +538,292 @@ export function HomeDetailModal({
               </>
             ) : null}
           </ScrollView>
-        </View>
-      </View>
+        </Pressable>
+      </Pressable>
     </Modal>
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(5, 8, 15, 0.8)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: COLORS.surface,
-    borderTopLeftRadius: RADII.xl,
-    borderTopRightRadius: RADII.xl,
-    borderTopWidth: 1,
-    borderColor: COLORS.borderStrong,
-    maxHeight: '85%',
-    paddingTop: SPACING.lg,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: SPACING.xl,
-    paddingBottom: SPACING.md,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  headerTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-  },
-  headerIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    color: COLORS.textPrimary,
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  closeBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: COLORS.surfaceElevated,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  content: {
-    padding: SPACING.xl,
-    paddingBottom: 36,
-    gap: SPACING.md,
-  },
-  heroCard: {
-    backgroundColor: COLORS.bg,
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.lg,
-    gap: 4,
-  },
-  heroEyebrow: {
-    color: COLORS.textMuted,
-    fontSize: 10.5,
-    fontWeight: '800',
-    letterSpacing: 0.9,
-  },
-  heroValue: {
-    fontSize: 28,
-    fontWeight: '900',
-  },
-  heroSub: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  summaryStrip: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-  },
-  miniStat: {
-    flex: 1,
-    backgroundColor: COLORS.bg,
-    borderRadius: RADII.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.md,
-    alignItems: 'center',
-    gap: 3,
-  },
-  miniLabel: {
-    color: COLORS.textMuted,
-    fontSize: 10,
-    fontWeight: '800',
-  },
-  miniValue: {
-    color: COLORS.textPrimary,
-    fontSize: 18,
-    fontWeight: '900',
-  },
-  rowsCard: {
-    backgroundColor: COLORS.bg,
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingHorizontal: SPACING.lg,
-  },
-  infoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 13,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  listRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  rowKey: {
-    color: COLORS.textSecondary,
-    fontSize: 13.5,
-  },
-  rowVal: {
-    color: COLORS.textPrimary,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  rowHint: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  rowTime: {
-    color: COLORS.textMuted,
-    fontSize: 12.5,
-    fontWeight: '700',
-  },
-  emptyBox: {
-    backgroundColor: COLORS.bg,
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.xl,
-    alignItems: 'center',
-    gap: 6,
-  },
-  emptyTitle: {
-    color: COLORS.textPrimary,
-    fontSize: 15,
-    fontWeight: '800',
-    textAlign: 'center',
-  },
-  emptySub: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-    textAlign: 'center',
-    lineHeight: 18,
-  },
-  actionsRow: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-  },
-  primaryBtn: {
-    flex: 1,
-    backgroundColor: COLORS.green,
-    borderRadius: RADII.lg,
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryBtnText: {
-    color: '#FFFFFF',
-    fontSize: 14.5,
-    fontWeight: '800',
-  },
-  secondaryBtn: {
-    flex: 1,
-    backgroundColor: COLORS.surfaceElevated,
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-    borderColor: COLORS.borderStrong,
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryBtnText: {
-    color: COLORS.textPrimary,
-    fontSize: 14.5,
-    fontWeight: '700',
-  },
-  milestoneRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: SPACING.md,
-    paddingVertical: 13,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  milestoneTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACING.sm,
-  },
-  milestoneBadge: {
-    color: COLORS.textMuted,
-    fontSize: 11.5,
-    fontWeight: '800',
-  },
-  barTrack: {
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    overflow: 'hidden',
-    marginTop: 2,
-  },
-  barFill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    backdrop: {
+      flex: 1,
+      backgroundColor: colors.modalBackdrop,
+      justifyContent: 'flex-end',
+      alignItems: 'center',
+    },
+    sheet: {
+      width: '100%',
+      maxWidth: APP_MAX_WIDTH,
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: RADII.xl,
+      borderTopRightRadius: RADII.xl,
+      borderTopWidth: 1,
+      borderColor: colors.borderStrong,
+      maxHeight: '85%',
+      paddingTop: SPACING.sm,
+    },
+    dragHandle: {
+      width: 38,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: colors.borderStrong,
+      alignSelf: 'center',
+      marginBottom: SPACING.sm,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: SPACING.xl,
+      paddingBottom: SPACING.md,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    headerTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.sm,
+    },
+    headerIcon: {
+      width: 34,
+      height: 34,
+      borderRadius: 11,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    headerTitle: {
+      color: colors.textPrimary,
+      fontSize: 18,
+      fontWeight: '800',
+    },
+    closeBtn: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      backgroundColor: colors.surfaceElevated,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    content: {
+      padding: SPACING.xl,
+      paddingBottom: 36,
+      gap: SPACING.md,
+    },
+    heroCard: {
+      backgroundColor: colors.bg,
+      borderRadius: RADII.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: SPACING.lg,
+      gap: 4,
+    },
+    heroEyebrow: {
+      color: colors.textMuted,
+      fontSize: 10.5,
+      fontWeight: '800',
+      letterSpacing: 0.9,
+    },
+    heroValue: {
+      fontSize: 28,
+      fontWeight: '900',
+    },
+    heroSub: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      lineHeight: 18,
+    },
+    summaryStrip: {
+      flexDirection: 'row',
+      gap: SPACING.sm,
+    },
+    miniStat: {
+      flex: 1,
+      backgroundColor: colors.bg,
+      borderRadius: RADII.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: SPACING.md,
+      alignItems: 'center',
+      gap: 3,
+    },
+    miniLabel: {
+      color: colors.textMuted,
+      fontSize: 10,
+      fontWeight: '800',
+    },
+    miniValue: {
+      color: colors.textPrimary,
+      fontSize: 18,
+      fontWeight: '900',
+    },
+    dotsCard: {
+      backgroundColor: colors.bg,
+      borderRadius: RADII.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: SPACING.lg,
+      gap: SPACING.sm,
+    },
+    dotsHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    dotsWrap: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    slotDot: {
+      width: 16,
+      height: 16,
+      borderRadius: 8,
+      backgroundColor: colors.trackBg,
+    },
+    legendRow: {
+      flexDirection: 'row',
+      gap: SPACING.md,
+      marginTop: 2,
+    },
+    legendItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+    },
+    legendDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+    },
+    legendText: {
+      color: colors.textMuted,
+      fontSize: 11,
+      fontWeight: '600',
+    },
+    rowsCard: {
+      backgroundColor: colors.bg,
+      borderRadius: RADII.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: SPACING.lg,
+    },
+    infoRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 13,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    listRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.md,
+      paddingVertical: 12,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    rowKey: {
+      color: colors.textSecondary,
+      fontSize: 13.5,
+    },
+    rowVal: {
+      color: colors.textPrimary,
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    rowHint: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      lineHeight: 17,
+    },
+    rowTime: {
+      color: colors.textMuted,
+      fontSize: 12.5,
+      fontWeight: '700',
+    },
+    emptyBox: {
+      backgroundColor: colors.bg,
+      borderRadius: RADII.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: SPACING.xl,
+      alignItems: 'center',
+      gap: 6,
+    },
+    emptyTitle: {
+      color: colors.textPrimary,
+      fontSize: 15,
+      fontWeight: '800',
+      textAlign: 'center',
+    },
+    emptySub: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      textAlign: 'center',
+      lineHeight: 18,
+    },
+    actionsRow: {
+      flexDirection: 'row',
+      gap: SPACING.sm,
+    },
+    primaryBtn: {
+      flex: 1,
+      backgroundColor: colors.green,
+      borderRadius: RADII.lg,
+      height: 48,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    primaryBtnText: {
+      color: '#FFFFFF',
+      fontSize: 14.5,
+      fontWeight: '800',
+    },
+    secondaryBtn: {
+      flex: 1,
+      backgroundColor: colors.surfaceElevated,
+      borderRadius: RADII.lg,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      height: 48,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    secondaryBtnText: {
+      color: colors.textPrimary,
+      fontSize: 14.5,
+      fontWeight: '700',
+    },
+    milestoneRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: SPACING.md,
+      paddingVertical: 13,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    milestoneTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: SPACING.sm,
+    },
+    milestoneBadge: {
+      color: colors.textMuted,
+      fontSize: 11.5,
+      fontWeight: '800',
+    },
+    barTrack: {
+      height: 5,
+      borderRadius: 3,
+      backgroundColor: colors.trackBg,
+      overflow: 'hidden',
+      marginTop: 2,
+    },
+    barFill: {
+      height: '100%',
+      borderRadius: 3,
+    },
+  });

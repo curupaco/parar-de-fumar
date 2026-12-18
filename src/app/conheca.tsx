@@ -14,40 +14,49 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { LandingSimulator } from '@/components/LandingSimulator';
-import { COLORS, RADII, SPACING } from '@/constants/theme';
+import {
+  LANDING_MAX_WIDTH,
+  RADII,
+  SPACING,
+  ThemeColors,
+  getCardShadow,
+} from '@/constants/theme';
 import { useApp } from '@/context/AppContext';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { lightTap } from '@/services/haptics';
 
-const PILLARS = [
-  {
-    num: '01',
-    title: 'Redução gradual com intervalo real',
-    desc: 'Você informa quantas horas fica acordado e sua meta diária. O app divide o tempo e mostra verde quando pode fumar — e vermelho com contagem regressiva quando ainda não é a hora, com opção de receber aviso no celular assim que ficar verde, mesmo com a tela apagada.',
-    icon: 'time' as const,
-    color: COLORS.greenLight,
-  },
-  {
-    num: '02',
-    title: 'Acolhimento sem culpa + incentivo',
-    desc: 'Se bater a vontade no vermelho, você escolhe: esperar e ganhar uma comemoração animada, ou registrar a fraquejada sem julgamento e recomeçar imediatamente.',
-    icon: 'shield-checkmark' as const,
-    color: COLORS.gold,
-  },
-  {
-    num: '03',
-    title: 'Respiração SOS de 1 minuto',
-    desc: 'A fissura mais forte costuma durar de 3 a 5 minutos. Com 1 toque, uma esfera guiada (4s inspire • 4s segure • 6s solte) ajuda a acalmar a ansiedade na hora.',
-    icon: 'leaf' as const,
-    color: COLORS.cyan,
-  },
-  {
-    num: '04',
-    title: 'Apoio completo ao tratamento',
-    desc: 'Cadastre adesivos (patches), chicletes sob demanda e remédios com horários certos — incluindo cuidado especial avisando para evitar Bupropiona após as 18h por conta do sono.',
-    icon: 'medkit' as const,
-    color: COLORS.purple,
-  },
-];
+function getPillars(colors: ThemeColors) {
+  return [
+    {
+      num: '01',
+      title: 'Redução gradual com intervalo real',
+      desc: 'Você informa quantas horas fica acordado e sua meta diária. O app divide o tempo e mostra verde quando pode fumar — e vermelho com contagem regressiva quando ainda não é a hora, com opção de receber aviso no celular assim que ficar verde, mesmo com a tela apagada.',
+      icon: 'time' as const,
+      color: colors.greenLight,
+    },
+    {
+      num: '02',
+      title: 'Acolhimento sem culpa + incentivo',
+      desc: 'Se bater a vontade no vermelho, você escolhe: esperar e ganhar uma comemoração animada, ou registrar a fraquejada sem julgamento e recomeçar imediatamente.',
+      icon: 'shield-checkmark' as const,
+      color: colors.gold,
+    },
+    {
+      num: '03',
+      title: 'Respiração SOS de 1 minuto',
+      desc: 'A fissura mais forte costuma durar de 3 a 5 minutos. Com 1 toque, uma esfera guiada (4s inspire • 4s segure • 6s solte) ajuda a acalmar a ansiedade na hora.',
+      icon: 'pulse' as const,
+      color: colors.cyan,
+    },
+    {
+      num: '04',
+      title: 'Apoio completo ao tratamento',
+      desc: 'Cadastre adesivos (patches), chicletes sob demanda e remédios com horários certos — incluindo cuidado especial avisando para evitar Bupropiona após as 18h por conta do sono.',
+      icon: 'medkit' as const,
+      color: colors.purple,
+    },
+  ];
+}
 
 const EXTRA_FEATURES = [
   {
@@ -111,6 +120,9 @@ const FAQS = [
 
 export default function LandingPage() {
   const { data } = useApp();
+  const { colors, isDark, toggleTheme } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const PILLARS = getPillars(colors);
   const router = useRouter();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 860;
@@ -127,8 +139,11 @@ export default function LandingPage() {
       <AmbientBackdrop accent="green" />
 
       <ScrollView
+        style={{ flex: 1 }}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        bounces={false}
+        overScrollMode="never"
       >
         {/* Top Navbar */}
         <View style={styles.container}>
@@ -144,15 +159,35 @@ export default function LandingPage() {
               </View>
             </View>
 
-            <Pressable
-              onPress={handleOpenApp}
-              style={({ pressed }) => [
-                styles.navCta,
-                pressed && { opacity: 0.88, transform: [{ scale: 0.98 }] },
-              ]}
-            >
-              <Text style={styles.navCtaText}>Abrir o App →</Text>
-            </Pressable>
+            <View style={styles.navActions}>
+              <Pressable
+                onPress={() => {
+                  void lightTap();
+                  toggleTheme();
+                }}
+                style={({ pressed }) => [
+                  styles.themeToggleBtn,
+                  pressed && { opacity: 0.8 },
+                ]}
+                accessibilityLabel="Alternar tema claro ou escuro"
+              >
+                <Ionicons
+                  name={isDark ? 'sunny-outline' : 'moon-outline'}
+                  size={18}
+                  color={colors.textPrimary}
+                />
+              </Pressable>
+
+              <Pressable
+                onPress={handleOpenApp}
+                style={({ pressed }) => [
+                  styles.navCta,
+                  pressed && { opacity: 0.88, transform: [{ scale: 0.98 }] },
+                ]}
+              >
+                <Text style={styles.navCtaText}>Abrir o App →</Text>
+              </Pressable>
+            </View>
           </View>
 
           {/* Hero Section */}
@@ -207,13 +242,13 @@ export default function LandingPage() {
 
           {/* Creator Story Section */}
           <LinearGradient
-            colors={['rgba(16, 185, 129, 0.14)', 'rgba(17, 24, 39, 0.9)']}
+            colors={[colors.greenSoft, colors.surface]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.storyCard}
           >
             <View style={styles.storyHeader}>
-              <Ionicons name="heart" size={20} color={COLORS.greenLight} />
+              <Ionicons name="heart" size={20} color={colors.greenLight} />
               <Text style={styles.storyEyebrow}>POR QUE ESTE APP EXISTE</Text>
             </View>
             <Text style={styles.storyTitle}>
@@ -289,7 +324,7 @@ export default function LandingPage() {
             <View style={[styles.grid2, isDesktop && styles.grid2Desktop]}>
               <View style={[styles.installCard, isDesktop && styles.pillarCardDesktop]}>
                 <View style={styles.installHeader}>
-                  <Ionicons name="logo-android" size={22} color={COLORS.greenLight} />
+                  <Ionicons name="logo-android" size={22} color={colors.greenLight} />
                   <Text style={styles.installTitle}>Android (Chrome)</Text>
                 </View>
                 <Text style={styles.installStep}>1. Abra o link do app no Google Chrome</Text>
@@ -299,7 +334,7 @@ export default function LandingPage() {
 
               <View style={[styles.installCard, isDesktop && styles.pillarCardDesktop]}>
                 <View style={styles.installHeader}>
-                  <Ionicons name="logo-apple" size={22} color={COLORS.textPrimary} />
+                  <Ionicons name="logo-apple" size={22} color={colors.textPrimary} />
                   <Text style={styles.installTitle}>iPhone (Safari)</Text>
                 </View>
                 <Text style={styles.installStep}>1. Abra o link do app no Safari</Text>
@@ -331,7 +366,7 @@ export default function LandingPage() {
                       <Ionicons
                         name={isOpen ? 'chevron-up' : 'chevron-down'}
                         size={18}
-                        color={COLORS.textSecondary}
+                        color={colors.textSecondary}
                       />
                     </View>
                     {isOpen ? (
@@ -345,7 +380,7 @@ export default function LandingPage() {
 
           {/* Final CTA Banner */}
           <LinearGradient
-            colors={['rgba(16, 185, 129, 0.24)', 'rgba(6, 182, 212, 0.12)']}
+            colors={[colors.greenSoft, colors.cyanSoft]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.finalBanner}
@@ -386,17 +421,19 @@ export default function LandingPage() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors, isDark: boolean) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: COLORS.bg,
+    backgroundColor: colors.bg,
+    overflow: 'hidden',
   },
   scrollContent: {
     paddingBottom: 60,
   },
   container: {
     width: '100%',
-    maxWidth: 1080,
+    maxWidth: LANDING_MAX_WIDTH,
     alignSelf: 'center',
     paddingHorizontal: SPACING.xl,
     paddingTop: SPACING.md,
@@ -419,26 +456,41 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   navTitle: {
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
     fontSize: 15,
     fontWeight: '900',
     letterSpacing: 0.5,
   },
   navBadgeText: {
-    color: COLORS.greenLight,
+    color: colors.greenLight,
     fontSize: 11,
     fontWeight: '700',
   },
-  navCta: {
-    backgroundColor: COLORS.greenSoft,
+  navActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+  },
+  themeToggleBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: COLORS.green,
+    borderColor: colors.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  navCta: {
+    backgroundColor: colors.greenSoft,
+    borderWidth: 1,
+    borderColor: colors.green,
     borderRadius: RADII.pill,
     paddingHorizontal: 16,
     paddingVertical: 9,
   },
   navCtaText: {
-    color: COLORS.greenLight,
+    color: colors.greenLight,
     fontSize: 13,
     fontWeight: '800',
   },
@@ -462,7 +514,7 @@ const styles = StyleSheet.create({
   },
   heroPill: {
     alignSelf: 'flex-start',
-    backgroundColor: COLORS.greenSoft,
+    backgroundColor: colors.greenSoft,
     borderWidth: 1,
     borderColor: 'rgba(16, 185, 129, 0.35)',
     borderRadius: RADII.pill,
@@ -470,12 +522,12 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   heroPillText: {
-    color: COLORS.greenLight,
+    color: colors.greenLight,
     fontSize: 12,
     fontWeight: '800',
   },
   heroTitle: {
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
     fontSize: 32,
     lineHeight: 38,
     fontWeight: '900',
@@ -486,12 +538,12 @@ const styles = StyleSheet.create({
     lineHeight: 50,
   },
   heroSubtitle: {
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
     fontSize: 16,
     lineHeight: 24,
   },
   boldWhite: {
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
     fontWeight: '800',
   },
   heroCtaRow: {
@@ -505,9 +557,9 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: COLORS.green,
+    shadowColor: colors.green,
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.35,
+    shadowOpacity: isDark ? 0.35 : 0.2,
     shadowRadius: 16,
     elevation: 8,
   },
@@ -522,16 +574,18 @@ const styles = StyleSheet.create({
     gap: SPACING.lg,
   },
   trustItem: {
-    color: COLORS.textMuted,
+    color: colors.textMuted,
     fontSize: 12.5,
     fontWeight: '700',
   },
   storyCard: {
+    backgroundColor: colors.surface,
     borderRadius: RADII.xl,
     borderWidth: 1,
     borderColor: 'rgba(16, 185, 129, 0.3)',
     padding: SPACING.xxl,
     gap: SPACING.md,
+    ...getCardShadow(isDark),
   },
   storyHeader: {
     flexDirection: 'row',
@@ -539,48 +593,46 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   storyEyebrow: {
-    color: COLORS.greenLight,
+    color: colors.greenLight,
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 1.1,
   },
   storyTitle: {
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
     fontSize: 22,
     lineHeight: 29,
     fontWeight: '900',
   },
   storyBody: {
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
     fontSize: 15,
     lineHeight: 23,
   },
   storySignature: {
-    color: COLORS.greenLight,
+    color: colors.greenLight,
     fontSize: 15,
     fontWeight: '800',
     marginTop: 4,
   },
   sectionBlock: {
-    gap: SPACING.lg,
+    gap: SPACING.md,
   },
   sectionEyebrow: {
-    color: COLORS.cyan,
+    color: colors.cyan,
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 1.2,
   },
   sectionTitle: {
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
     fontSize: 26,
     fontWeight: '900',
-    marginTop: -8,
   },
   sectionSub: {
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
     fontSize: 15,
     lineHeight: 22,
-    marginTop: -8,
   },
   grid2: {
     gap: SPACING.md,
@@ -591,12 +643,13 @@ const styles = StyleSheet.create({
     gap: SPACING.lg,
   },
   pillarCard: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: colors.surface,
     borderRadius: RADII.xl,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border,
     padding: SPACING.xl,
     gap: SPACING.sm,
+    ...getCardShadow(isDark),
   },
   pillarCardDesktop: {
     width: '48.5%',
@@ -620,12 +673,12 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   pillarTitle: {
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
     fontSize: 17,
     fontWeight: '800',
   },
   pillarDesc: {
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
     fontSize: 14,
     lineHeight: 21,
   },
@@ -638,12 +691,13 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
   },
   featureCard: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: colors.surface,
     borderRadius: RADII.lg,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border,
     padding: SPACING.lg,
     gap: 6,
+    ...getCardShadow(isDark),
   },
   featureCardDesktop: {
     width: '31.8%',
@@ -653,22 +707,23 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   featureTitle: {
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
     fontSize: 15,
     fontWeight: '800',
   },
   featureDesc: {
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
     fontSize: 13,
     lineHeight: 19,
   },
   installCard: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: colors.surface,
     borderRadius: RADII.xl,
     borderWidth: 1,
-    borderColor: COLORS.borderStrong,
+    borderColor: colors.borderStrong,
     padding: SPACING.xl,
     gap: SPACING.sm,
+    ...getCardShadow(isDark),
   },
   installHeader: {
     flexDirection: 'row',
@@ -677,12 +732,12 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   installTitle: {
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
     fontSize: 17,
     fontWeight: '800',
   },
   installStep: {
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
     fontSize: 14,
     lineHeight: 21,
   },
@@ -690,12 +745,13 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   faqItem: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: colors.surface,
     borderRadius: RADII.lg,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border,
     padding: SPACING.lg,
     gap: SPACING.sm,
+    ...getCardShadow(isDark),
   },
   faqHeader: {
     flexDirection: 'row',
@@ -705,31 +761,33 @@ const styles = StyleSheet.create({
   },
   faqQuestion: {
     flex: 1,
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
     fontSize: 15,
     fontWeight: '800',
   },
   faqAnswer: {
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
     fontSize: 14,
     lineHeight: 21,
   },
   finalBanner: {
+    backgroundColor: colors.surface,
     borderRadius: RADII.xl,
     borderWidth: 1,
     borderColor: 'rgba(16, 185, 129, 0.35)',
     padding: SPACING.xxl,
     alignItems: 'center',
     gap: SPACING.md,
+    ...getCardShadow(isDark),
   },
   finalTitle: {
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
     fontSize: 26,
     fontWeight: '900',
     textAlign: 'center',
   },
   finalSub: {
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
     fontSize: 15,
     lineHeight: 22,
     textAlign: 'center',
@@ -741,15 +799,15 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingTop: SPACING.md,
     borderTopWidth: 1,
-    borderTopColor: COLORS.border,
+    borderTopColor: colors.border,
   },
   footerBrand: {
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
     fontSize: 13,
     fontWeight: '700',
   },
   footerDisclaimer: {
-    color: COLORS.textMuted,
+    color: colors.textMuted,
     fontSize: 12,
     textAlign: 'center',
   },

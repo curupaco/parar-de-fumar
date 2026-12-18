@@ -3,15 +3,25 @@ import { Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from '
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { ConfirmModal } from '@/components/ConfirmModal';
+import { ScreenHeader } from '@/components/ScreenHeader';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { WeeklyBarChart } from '@/components/WeeklyBarChart';
-import { lightTap } from '@/services/haptics';
 import { getAchievements } from '@/constants/achievements';
 import { getSavingsEquivalent } from '@/constants/health';
-import { COLORS, RADII, SPACING } from '@/constants/theme';
+import {
+  APP_MAX_WIDTH,
+  RADII,
+  SPACING,
+  ThemeColors,
+  getCardShadow,
+} from '@/constants/theme';
 import { getTriggerMeta } from '@/constants/triggers';
 import { useApp } from '@/context/AppContext';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import { lightTap } from '@/services/haptics';
 import {
   formatClockTime,
   formatCurrencyBRL,
@@ -26,6 +36,7 @@ import {
   getTriggerBreakdown,
 } from '@/utils/calculations';
 
+type EvolutionSubTab = 'summary' | 'health' | 'timeline';
 type HistoryFilter = 'all' | 'cigarettes' | 'alternatives' | 'resistances' | 'support';
 
 interface TimelineEntry {
@@ -48,6 +59,25 @@ export default function HistoryScreen() {
     deleteResistanceLog,
     deleteSupportDoseLog,
   } = useApp();
+
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const router = useRouter();
+
+  const [manualTab, setManualTab] = useState<EvolutionSubTab>('summary');
+  const paramTab: EvolutionSubTab | undefined =
+    params.tab === 'summary' || params.tab === 'health' || params.tab === 'timeline'
+      ? params.tab
+      : undefined;
+  const activeTab: EvolutionSubTab = paramTab ?? manualTab;
+
+  const handleTabChange = (next: EvolutionSubTab) => {
+    setManualTab(next);
+    if (paramTab) {
+      router.setParams({ tab: undefined });
+    }
+  };
 
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const [pendingDelete, setPendingDelete] = useState<TimelineEntry | null>(null);
@@ -95,6 +125,7 @@ export default function HistoryScreen() {
   );
 
   const handleShareProgress = async () => {
+    void lightTap();
     const lines = [
       '💪 Minha evolução no PARAR DE FUMAR:',
       `• ${streakDays} ${streakDays === 1 ? 'dia' : 'dias'} na meta`,
@@ -156,7 +187,7 @@ export default function HistoryScreen() {
             dateKey: c.dateKey,
             title: 'Cigarro no tempo',
             subtitle: `Dentro do intervalo${triggerSuffix} • ${formatClockTime(c.timestamp)}`,
-            badgeColor: COLORS.green,
+            badgeColor: colors.green,
             icon: 'checkmark-circle',
           });
         } else {
@@ -169,7 +200,7 @@ export default function HistoryScreen() {
             subtitle: `${
               c.minutesEarly ? `${c.minutesEarly} min antes` : 'Fora do horário'
             }${triggerSuffix} • ${formatClockTime(c.timestamp)}`,
-            badgeColor: COLORS.red,
+            badgeColor: colors.red,
             icon: 'alert-circle',
           });
         }
@@ -188,10 +219,10 @@ export default function HistoryScreen() {
             kind: 'alt_on_time',
             timestamp: a.timestamp,
             dateKey: a.dateKey,
-            title: `${a.label || altLabel} (no tempo)`,
+            title: `${a.label || altLabel} no tempo`,
             subtitle: `Dentro do intervalo${triggerSuffix} • ${formatClockTime(a.timestamp)}`,
-            badgeColor: COLORS.purple,
-            icon: 'leaf',
+            badgeColor: colors.purple,
+            icon: 'sparkles',
           });
         } else {
           entries.push({
@@ -199,11 +230,11 @@ export default function HistoryScreen() {
             kind: 'alt_slip',
             timestamp: a.timestamp,
             dateKey: a.dateKey,
-            title: `${a.label || altLabel} (fraquejada)`,
+            title: `${a.label || altLabel} antecipado`,
             subtitle: `${
               a.minutesEarly ? `${a.minutesEarly} min antes` : 'Fora do horário'
             }${triggerSuffix} • ${formatClockTime(a.timestamp)}`,
-            badgeColor: COLORS.red,
+            badgeColor: colors.red,
             icon: 'alert-circle',
           });
         }
@@ -213,44 +244,42 @@ export default function HistoryScreen() {
     if (effectiveFilter === 'all' || effectiveFilter === 'resistances') {
       for (const r of data.resistanceLogs) {
         const isBreathing = r.source === 'breathing';
-        const isSkipGreen = r.source === 'skip_green';
-        const trackSuffix = r.track === 'alternative' ? ` (${altLabel})` : '';
+        const isSkip = r.source === 'skip_green';
         entries.push({
           id: r.id,
           kind: 'resistance',
           timestamp: r.timestamp,
           dateKey: r.dateKey,
           title: isBreathing
-            ? 'Vitória na Respiração SOS'
-            : isSkipGreen
-              ? `Vitória! Pulou liberado${trackSuffix}`
-              : `Vitória! Esperou${trackSuffix}`,
-          subtitle: isBreathing
-            ? `Acalmou a fissura • ${formatClockTime(r.timestamp)}`
-            : isSkipGreen
-              ? `${
-                  r.bonusMinutes && r.bonusMinutes > 0
-                    ? `+${r.bonusMinutes} min extras`
-                    : 'Tempo extra iniciado'
-                } • ${formatClockTime(r.timestamp)}`
-              : `Segurou faltando ${r.remainingMinutes} min • ${formatClockTime(r.timestamp)}`,
-          badgeColor: isBreathing ? COLORS.cyan : isSkipGreen ? COLORS.greenLight : COLORS.gold,
-          icon: isBreathing ? 'leaf' : isSkipGreen ? 'flash' : 'shield-checkmark',
+            ? 'Vitória com Respiração SOS'
+            : isSkip
+              ? 'Pulou cigarro liberado!'
+              : 'Resistiu à fissura!',
+          subtitle: isSkip
+            ? `${r.bonusMinutes ? `+${r.bonusMinutes} min extras • ` : ''}${formatClockTime(r.timestamp)}`
+            : `${r.remainingMinutes > 0 ? `Faltavam ${r.remainingMinutes} min • ` : ''}${formatClockTime(r.timestamp)}`,
+          badgeColor: colors.cyan,
+          icon: isBreathing ? 'pulse' : isSkip ? 'flash' : 'shield-checkmark',
         });
       }
     }
 
     if (effectiveFilter === 'all' || effectiveFilter === 'support') {
-      for (const s of data.supportDoseLogs) {
+      for (const d of data.supportDoseLogs) {
         entries.push({
-          id: s.id,
+          id: d.id,
           kind: 'support',
-          timestamp: s.timestamp,
-          dateKey: s.dateKey,
-          title: `${s.itemName}${s.dosage ? ` (${s.dosage})` : ''}`,
-          subtitle: `Apoio registrado • ${formatClockTime(s.timestamp)}`,
-          badgeColor: COLORS.cyan,
-          icon: 'medkit',
+          timestamp: d.timestamp,
+          dateKey: d.dateKey,
+          title: `${d.itemName}${d.dosage ? ` (${d.dosage})` : ''}`,
+          subtitle: `Apoio registrado • ${formatClockTime(d.timestamp)}`,
+          badgeColor: colors.gold,
+          icon:
+            d.itemType === 'medication'
+              ? 'medkit'
+              : d.itemType === 'patch'
+                ? 'bandage'
+                : 'happy',
         });
       }
     }
@@ -274,6 +303,11 @@ export default function HistoryScreen() {
     data.supportDoseLogs,
     effectiveFilter,
     altLabel,
+    colors.green,
+    colors.red,
+    colors.purple,
+    colors.cyan,
+    colors.gold,
   ]);
 
   const handleDeleteEntry = (entry: TimelineEntry) => {
@@ -299,348 +333,394 @@ export default function HistoryScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <AmbientBackdrop accent="gold" />
       <ScrollView
+        style={styles.scrollView}
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
+        bounces={false}
+        alwaysBounceVertical={false}
+        overScrollMode="never"
       >
-        <View style={styles.headerRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.screenTitle}>Evolução</Text>
-            <Text style={styles.screenSub}>
-              Seus números, saúde, economia e conquistas
-            </Text>
-          </View>
-          <Pressable
-            onPress={() => void handleShareProgress()}
-            style={({ pressed }) => [styles.shareBtn, pressed && { opacity: 0.8 }]}
-          >
-            <Ionicons name="share-social-outline" size={16} color={COLORS.greenLight} />
-            <Text style={styles.shareBtnText}>Compartilhar</Text>
-          </Pressable>
-        </View>
-
-        {/* Hero Savings Card */}
-        <LinearGradient
-          colors={['rgba(245, 158, 11, 0.22)', 'rgba(16, 185, 129, 0.10)']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.heroSavingsCard}
-        >
-          <View style={styles.heroSavingsTop}>
-            <View>
-              <Text style={styles.heroSavingsEyebrow}>ECONOMIA ACUMULADA</Text>
-              <Text style={styles.heroSavingsValue}>
-                {formatCurrencyBRL(financial.moneySaved)}
-              </Text>
-            </View>
-            <View style={styles.heroSavingsIcon}>
-              <Ionicons name="wallet" size={26} color={COLORS.gold} />
-            </View>
-          </View>
-          <View style={styles.equivalentBadge}>
-            <Text style={styles.equivalentText}>
-              {getSavingsEquivalent(financial.moneySaved)}
-            </Text>
-          </View>
-        </LinearGradient>
-
-        {/* 3-Column Stats */}
-        <View style={styles.kpiRow}>
-          <View style={styles.kpiBox}>
-            <Text style={styles.kpiLabel}>EVITADOS</Text>
-            <Text style={[styles.kpiValue, { color: COLORS.greenLight }]}>
-              {financial.cigarettesAvoided}
-            </Text>
-          </View>
-          <View style={styles.kpiBox}>
-            <Text style={styles.kpiLabel}>VITÓRIAS</Text>
-            <Text style={[styles.kpiValue, { color: COLORS.cyan }]}>
-              {data.resistanceLogs.length} 🛡️
-            </Text>
-          </View>
-          <View style={styles.kpiBox}>
-            <Text style={styles.kpiLabel}>NA META</Text>
-            <Text style={styles.kpiValue}>{streakDays}d</Text>
-          </View>
-        </View>
-
-        {/* Health Recovery Milestones */}
-        <View style={styles.healthSection}>
-          <View style={styles.healthSectionHeader}>
-            <Text style={styles.healthSectionTitle}>Saúde se recuperando</Text>
-            <Text style={styles.healthSectionMeta}>
-              {formatDurationCompact(health.elapsedMinutes)} sem fumaça • {health.unlockedCount}/{health.milestonesWithStatus.length}
-            </Text>
-          </View>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.milestonesScroll}
-          >
-            {health.milestonesWithStatus.map((m) => (
-              <View
-                key={m.id}
-                style={[
-                  styles.milestoneCard,
-                  m.unlocked && {
-                    borderColor: `${m.color}66`,
-                    backgroundColor: `${m.color}14`,
-                  },
-                ]}
+        <View style={styles.innerContainer}>
+          <ScreenHeader
+            title="Evolução"
+            subtitle="Seus números, saúde e conquistas"
+            rightSlot={
+              <Pressable
+                onPress={() => void handleShareProgress()}
+                style={({ pressed }) => [styles.shareBtn, pressed && { opacity: 0.8 }]}
               >
-                <View style={styles.milestoneTop}>
-                  <Ionicons
-                    name={m.unlocked ? 'checkmark-circle' : m.icon}
-                    size={20}
-                    color={m.unlocked ? m.color : COLORS.textMuted}
-                  />
-                  <Text
-                    style={[
-                      styles.milestoneTime,
-                      m.unlocked && { color: m.color },
-                    ]}
-                  >
-                    {m.timeLabel}
+                <Ionicons name="share-social-outline" size={16} color={colors.greenLight} />
+                <Text style={styles.shareBtnText}>Compartilhar</Text>
+              </Pressable>
+            }
+          />
+
+          <SegmentedControl
+            value={activeTab}
+            onChange={handleTabChange}
+            options={[
+              { key: 'summary', label: 'Resumo' },
+              { key: 'health', label: 'Saúde' },
+              { key: 'timeline', label: 'Histórico' },
+            ]}
+          />
+
+          {activeTab === 'summary' ? (
+            <>
+              <LinearGradient
+                colors={[colors.goldSoft, colors.greenSoft]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.heroSavingsCard}
+              >
+                <View style={styles.heroSavingsTop}>
+                  <View>
+                    <Text style={styles.heroSavingsEyebrow}>ECONOMIA ACUMULADA</Text>
+                    <Text style={styles.heroSavingsValue}>
+                      {formatCurrencyBRL(financial.moneySaved)}
+                    </Text>
+                  </View>
+                  <View style={styles.heroSavingsIcon}>
+                    <Ionicons name="wallet" size={24} color={colors.gold} />
+                  </View>
+                </View>
+                <View style={styles.equivalentBadge}>
+                  <Text style={styles.equivalentText}>
+                    {getSavingsEquivalent(financial.moneySaved)}
                   </Text>
                 </View>
-                <Text style={styles.milestoneTitle}>{m.title}</Text>
-                <Text style={styles.milestoneDesc} numberOfLines={3}>
-                  {m.description}
-                </Text>
-                <View style={styles.milestoneBarTrack}>
+              </LinearGradient>
+
+              <View style={styles.kpiRow}>
+                <View style={styles.kpiBox}>
+                  <Text style={styles.kpiLabel}>EVITADOS</Text>
+                  <Text style={[styles.kpiValue, { color: colors.greenLight }]}>
+                    {financial.cigarettesAvoided}
+                  </Text>
+                </View>
+                <View style={styles.kpiBox}>
+                  <Text style={styles.kpiLabel}>VITÓRIAS</Text>
+                  <Text style={[styles.kpiValue, { color: colors.cyan }]}>
+                    {data.resistanceLogs.length} 🛡️
+                  </Text>
+                </View>
+                <View style={styles.kpiBox}>
+                  <Text style={styles.kpiLabel}>NA META</Text>
+                  <Text style={styles.kpiValue}>{streakDays}d</Text>
+                </View>
+              </View>
+
+              <WeeklyBarChart days={chartDays} dailyLimit={data.profile.dailyLimit} />
+
+              {periodData.total >= 2 && periodData.peakPeriod ? (
+                <View style={styles.card}>
+                  <Text style={styles.sectionTitle}>Horários críticos</Text>
+                  <View style={styles.periodsGrid}>
+                    {periodData.periods.map((p) => {
+                      const isPeak = p.id === periodData.peakPeriod?.id && p.count > 0;
+                      return (
+                        <View
+                          key={p.id}
+                          style={[styles.periodBox, isPeak && styles.periodBoxPeak]}
+                        >
+                          <Text style={styles.periodEmoji}>{p.emoji}</Text>
+                          <Text style={styles.periodLabel}>{p.label}</Text>
+                          <Text style={styles.periodRange}>{p.range}</Text>
+                          <Text
+                            style={[
+                              styles.periodPercent,
+                              isPeak && { color: colors.gold },
+                            ]}
+                          >
+                            {p.percent}%
+                          </Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                  <Text style={styles.periodTip}>
+                    Seu horário de maior vontade é {periodData.peakPeriod.label.toLowerCase()} ({periodData.peakPeriod.percent}%). Deixe água ou um apoio por perto nesse período!
+                  </Text>
+                </View>
+              ) : null}
+
+              {triggerBreakdown.length > 0 ? (
+                <View style={styles.card}>
+                  <Text style={styles.sectionTitle}>Seus maiores gatilhos</Text>
+                  {triggerBreakdown.slice(0, 4).map((item) => {
+                    const meta = getTriggerMeta(item.trigger);
+                    return (
+                      <View key={item.trigger} style={styles.triggerRow}>
+                        <View style={styles.triggerLabelRow}>
+                          <Text style={styles.triggerName}>
+                            {meta.emoji} {meta.label}
+                          </Text>
+                          <Text style={styles.triggerCount}>
+                            {item.count}x ({item.percent}%)
+                          </Text>
+                        </View>
+                        <View style={styles.track}>
+                          <View
+                            style={[
+                              styles.trackFill,
+                              {
+                                width: `${Math.max(8, item.percent)}%`,
+                                backgroundColor: meta.color,
+                              },
+                            ]}
+                          />
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              ) : null}
+
+              {showAlternatives ? (
+                <View style={styles.altSummaryCard}>
+                  <View style={styles.altSummaryIcon}>
+                    <Ionicons name="sparkles" size={18} color={colors.purple} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.altSummaryTitle}>{altLabel}</Text>
+                    <Text style={styles.altSummarySub}>
+                      Hoje: {altStats.todayCount}/{data.profile.alternativeDailyLimit} • Últimos 7 dias: {altStats.last7DaysCount}
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
+            </>
+          ) : null}
+
+          {activeTab === 'health' ? (
+            <>
+              <View style={styles.card}>
+                <View style={styles.healthHeroRow}>
+                  <View>
+                    <Text style={styles.kpiLabel}>TEMPO SEM FUMAÇA</Text>
+                    <Text style={[styles.heroSavingsValue, { color: colors.greenLight }]}>
+                      {formatDurationCompact(health.elapsedMinutes)}
+                    </Text>
+                  </View>
+                  <View style={styles.healthCountPill}>
+                    <Text style={styles.healthCountText}>
+                      {health.unlockedCount}/{health.milestonesWithStatus.length} marcos
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.track}>
                   <View
                     style={[
-                      styles.milestoneBarFill,
+                      styles.trackFill,
                       {
-                        width: `${Math.round(m.progress * 100)}%`,
-                        backgroundColor: m.color,
+                        width: `${Math.max(
+                          4,
+                          Math.round(
+                            (health.unlockedCount /
+                              Math.max(1, health.milestonesWithStatus.length)) *
+                              100
+                          )
+                        )}%`,
+                        backgroundColor: colors.green,
                       },
                     ]}
                   />
                 </View>
               </View>
-            ))}
-          </ScrollView>
-        </View>
 
-        {/* Weekly Chart */}
-        <WeeklyBarChart days={chartDays} dailyLimit={data.profile.dailyLimit} />
-
-        {/* Critical Hours Insight */}
-        {periodData.total >= 2 && periodData.peakPeriod ? (
-          <View style={styles.triggersCard}>
-            <Text style={styles.healthSectionTitle}>Horários críticos</Text>
-            <View style={styles.periodsGrid}>
-              {periodData.periods.map((p) => {
-                const isPeak = p.id === periodData.peakPeriod?.id && p.count > 0;
-                return (
+              <View style={styles.sectionBlock}>
+                <Text style={styles.sectionTitle}>Marcos de saúde</Text>
+                {health.milestonesWithStatus.map((m) => (
                   <View
-                    key={p.id}
+                    key={m.id}
                     style={[
-                      styles.periodBox,
-                      isPeak && styles.periodBoxPeak,
+                      styles.milestoneRowCard,
+                      m.unlocked && {
+                        borderColor: `${m.color}55`,
+                      },
                     ]}
                   >
-                    <Text style={styles.periodEmoji}>{p.emoji}</Text>
-                    <Text style={styles.periodLabel}>{p.label}</Text>
-                    <Text style={styles.periodRange}>{p.range}</Text>
-                    <Text
-                      style={[
-                        styles.periodPercent,
-                        isPeak && { color: COLORS.gold },
-                      ]}
-                    >
-                      {p.percent}%
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
-            <Text style={styles.periodTip}>
-              Seu horário de maior vontade é {periodData.peakPeriod.label.toLowerCase()} ({periodData.peakPeriod.percent}%). Deixe água ou um apoio por perto nesse período!
-            </Text>
-          </View>
-        ) : null}
-
-        {/* Achievement Badges */}
-        <View style={styles.healthSection}>
-          <View style={styles.healthSectionHeader}>
-            <Text style={styles.healthSectionTitle}>Medalhas</Text>
-            <Text style={styles.healthSectionMeta}>
-              {unlockedBadgesCount}/{achievements.length} conquistadas
-            </Text>
-          </View>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.milestonesScroll}
-          >
-            {achievements.map((badge) => (
-              <View
-                key={badge.id}
-                style={[
-                  styles.badgeCard,
-                  badge.unlocked && {
-                    borderColor: `${badge.color}66`,
-                    backgroundColor: `${badge.color}14`,
-                  },
-                ]}
-              >
-                <Text style={[styles.badgeEmoji, !badge.unlocked && { opacity: 0.4 }]}>
-                  {badge.emoji}
-                </Text>
-                <Text style={styles.badgeTitle}>{badge.title}</Text>
-                <Text style={styles.badgeDesc} numberOfLines={2}>
-                  {badge.description}
-                </Text>
-                <Text
-                  style={[
-                    styles.badgeProgress,
-                    badge.unlocked && { color: badge.color },
-                  ]}
-                >
-                  {badge.progressText}
-                </Text>
-              </View>
-            ))}
-          </ScrollView>
-        </View>
-
-        {/* Top Triggers Insight */}
-        {triggerBreakdown.length > 0 ? (
-          <View style={styles.triggersCard}>
-            <Text style={styles.healthSectionTitle}>Seus maiores gatilhos</Text>
-            {triggerBreakdown.slice(0, 4).map((item) => {
-              const meta = getTriggerMeta(item.trigger);
-              return (
-                <View key={item.trigger} style={styles.triggerRow}>
-                  <View style={styles.triggerLabelRow}>
-                    <Text style={styles.triggerName}>
-                      {meta.emoji} {meta.label}
-                    </Text>
-                    <Text style={styles.triggerCount}>
-                      {item.count}x ({item.percent}%)
-                    </Text>
-                  </View>
-                  <View style={styles.triggerTrack}>
                     <View
                       style={[
-                        styles.triggerFill,
-                        {
-                          width: `${Math.max(8, item.percent)}%`,
-                          backgroundColor: meta.color,
-                        },
-                      ]}
-                    />
-                  </View>
-                </View>
-              );
-            })}
-          </View>
-        ) : null}
-
-        {/* Alternatives Summary Card */}
-        {showAlternatives ? (
-          <View style={styles.altSummaryCard}>
-            <View style={styles.altSummaryIcon}>
-              <Ionicons name="leaf" size={18} color="#C4B5FD" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.altSummaryTitle}>{altLabel}</Text>
-              <Text style={styles.altSummarySub}>
-                Hoje: {altStats.todayCount}/{data.profile.alternativeDailyLimit} • Últimos 7 dias: {altStats.last7DaysCount}
-              </Text>
-            </View>
-          </View>
-        ) : null}
-
-        {/* Filter Chips */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filtersRow}
-        >
-          {(
-            [
-              { key: 'all', label: 'Tudo' },
-              { key: 'cigarettes', label: 'Cigarros' },
-              ...(showAlternatives
-                ? [{ key: 'alternatives' as const, label: altLabel }]
-                : []),
-              { key: 'resistances', label: 'Vitórias' },
-              { key: 'support', label: 'Apoio' },
-            ] as const
-          ).map((f) => {
-            const active = effectiveFilter === f.key;
-            return (
-              <Pressable
-                key={f.key}
-                onPress={() => setFilter(f.key)}
-                style={[styles.filterChip, active && styles.filterChipActive]}
-              >
-                <Text
-                  style={[
-                    styles.filterText,
-                    active && styles.filterTextActive,
-                  ]}
-                >
-                  {f.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-
-        {/* Timeline */}
-        {groupedTimeline.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Ionicons name="calendar-outline" size={32} color={COLORS.textMuted} />
-            <Text style={styles.emptyTitle}>Nenhum registro por aqui ainda</Text>
-            <Text style={styles.emptySub}>
-              Quando você registrar cigarros, vitórias ou doses de apoio, tudo aparecerá aqui.
-            </Text>
-          </View>
-        ) : (
-          groupedTimeline.map((group) => (
-            <View key={group.dateKey} style={styles.dayGroup}>
-              <Text style={styles.dayHeader}>
-                {formatDateHeader(group.dateKey, now)}
-              </Text>
-              <View style={styles.dayList}>
-                {group.items.map((entry) => (
-                  <View key={entry.id} style={styles.entryRow}>
-                    <View
-                      style={[
-                        styles.entryIcon,
-                        { backgroundColor: `${entry.badgeColor}20` },
+                        styles.milestoneIconBox,
+                        { backgroundColor: m.unlocked ? `${m.color}20` : colors.surfaceElevated },
                       ]}
                     >
                       <Ionicons
-                        name={entry.icon}
-                        size={18}
-                        color={entry.badgeColor}
+                        name={m.unlocked ? 'checkmark-circle' : m.icon}
+                        size={20}
+                        color={m.unlocked ? m.color : colors.textMuted}
                       />
                     </View>
-                    <View style={styles.entryBody}>
-                      <Text style={styles.entryTitle}>{entry.title}</Text>
-                      <Text style={styles.entrySub}>{entry.subtitle}</Text>
+                    <View style={styles.milestoneBody}>
+                      <View style={styles.milestoneTop}>
+                        <Text style={styles.milestoneTitle}>{m.title}</Text>
+                        <Text
+                          style={[
+                            styles.milestoneTime,
+                            m.unlocked && { color: m.color },
+                          ]}
+                        >
+                          {m.unlocked ? 'Conquistado' : m.timeLabel}
+                        </Text>
+                      </View>
+                      <Text style={styles.milestoneDesc}>{m.description}</Text>
+                      {!m.unlocked ? (
+                        <View style={styles.track}>
+                          <View
+                            style={[
+                              styles.trackFill,
+                              {
+                                width: `${Math.max(4, Math.round(m.progress * 100))}%`,
+                                backgroundColor: m.color,
+                              },
+                            ]}
+                          />
+                        </View>
+                      ) : null}
                     </View>
-                    <Pressable
-                      onPress={() => handleDeleteEntry(entry)}
-                      hitSlop={10}
-                      style={styles.deleteBtn}
-                    >
-                      <Ionicons
-                        name="trash-outline"
-                        size={16}
-                        color={COLORS.textMuted}
-                      />
-                    </Pressable>
                   </View>
                 ))}
               </View>
-            </View>
-          ))
-        )}
+
+              <View style={styles.sectionBlock}>
+                <View style={styles.sectionHeaderRow}>
+                  <Text style={styles.sectionTitle}>Medalhas</Text>
+                  <Text style={styles.sectionMeta}>
+                    {unlockedBadgesCount}/{achievements.length} conquistadas
+                  </Text>
+                </View>
+                <View style={styles.badgesGrid}>
+                  {achievements.map((badge) => (
+                    <View
+                      key={badge.id}
+                      style={[
+                        styles.badgeCard,
+                        badge.unlocked && {
+                          borderColor: `${badge.color}55`,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.badgeEmoji, !badge.unlocked && { opacity: 0.4 }]}>
+                        {badge.emoji}
+                      </Text>
+                      <Text style={styles.badgeTitle}>{badge.title}</Text>
+                      <Text style={styles.badgeDesc}>{badge.description}</Text>
+                      <Text
+                        style={[
+                          styles.badgeProgress,
+                          badge.unlocked && { color: badge.color },
+                        ]}
+                      >
+                        {badge.progressText}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            </>
+          ) : null}
+
+          {activeTab === 'timeline' ? (
+            <>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.filtersRow}
+              >
+                {(
+                  [
+                    { key: 'all', label: 'Tudo' },
+                    { key: 'cigarettes', label: 'Cigarros' },
+                    ...(showAlternatives
+                      ? [{ key: 'alternatives' as const, label: altLabel }]
+                      : []),
+                    { key: 'resistances', label: 'Vitórias' },
+                    { key: 'support', label: 'Apoio' },
+                  ] as const
+                ).map((f) => {
+                  const active = effectiveFilter === f.key;
+                  return (
+                    <Pressable
+                      key={f.key}
+                      onPress={() => {
+                        void lightTap();
+                        setFilter(f.key);
+                      }}
+                      style={[styles.filterChip, active && styles.filterChipActive]}
+                    >
+                      <Text
+                        style={[
+                          styles.filterText,
+                          active && styles.filterTextActive,
+                        ]}
+                      >
+                        {f.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+
+              {groupedTimeline.length === 0 ? (
+                <View style={styles.emptyCard}>
+                  <Ionicons name="calendar-outline" size={32} color={colors.textMuted} />
+                  <Text style={styles.emptyTitle}>Nenhum registro por aqui ainda</Text>
+                  <Text style={styles.emptySub}>
+                    Quando você registrar cigarros, vitórias ou doses de apoio, tudo aparecerá aqui.
+                  </Text>
+                </View>
+              ) : (
+                groupedTimeline.map((group) => (
+                  <View key={group.dateKey} style={styles.dayGroup}>
+                    <Text style={styles.dayHeader}>
+                      {formatDateHeader(group.dateKey, now)}
+                    </Text>
+                    <View style={styles.dayList}>
+                      {group.items.map((entry, idx) => (
+                        <View
+                          key={entry.id}
+                          style={[
+                            styles.entryRow,
+                            idx === group.items.length - 1 && { borderBottomWidth: 0 },
+                          ]}
+                        >
+                          <View
+                            style={[
+                              styles.entryIcon,
+                              { backgroundColor: `${entry.badgeColor}20` },
+                            ]}
+                          >
+                            <Ionicons
+                              name={entry.icon}
+                              size={18}
+                              color={entry.badgeColor}
+                            />
+                          </View>
+                          <View style={styles.entryBody}>
+                            <Text style={styles.entryTitle}>{entry.title}</Text>
+                            <Text style={styles.entrySub}>{entry.subtitle}</Text>
+                          </View>
+                          <Pressable
+                            onPress={() => handleDeleteEntry(entry)}
+                            hitSlop={10}
+                            style={styles.deleteBtn}
+                          >
+                            <Ionicons
+                              name="trash-outline"
+                              size={16}
+                              color={colors.textMuted}
+                            />
+                          </Pressable>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                ))
+              )}
+            </>
+          ) : null}
+        </View>
       </ScrollView>
 
       <ConfirmModal
@@ -670,405 +750,433 @@ export default function HistoryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: COLORS.bg,
-  },
-  scroll: {
-    padding: SPACING.xl,
-    paddingBottom: 48,
-    gap: SPACING.lg,
-  },
-  screenTitle: {
-    color: COLORS.textPrimary,
-    fontSize: 26,
-    fontWeight: '900',
-  },
-  screenSub: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-    marginTop: -10,
-  },
-  heroSavingsCard: {
-    borderRadius: RADII.xl,
-    borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.35)',
-    padding: SPACING.lg,
-    gap: SPACING.md,
-  },
-  heroSavingsTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  heroSavingsEyebrow: {
-    color: COLORS.gold,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1,
-  },
-  heroSavingsValue: {
-    color: COLORS.textPrimary,
-    fontSize: 32,
-    fontWeight: '900',
-    marginTop: 2,
-  },
-  heroSavingsIcon: {
-    width: 50,
-    height: 50,
-    borderRadius: 16,
-    backgroundColor: 'rgba(245, 158, 11, 0.16)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  equivalentBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(9, 13, 22, 0.45)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: RADII.pill,
-  },
-  equivalentText: {
-    color: COLORS.textPrimary,
-    fontSize: 12.5,
-    fontWeight: '700',
-  },
-  kpiRow: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-  },
-  kpiBox: {
-    flex: 1,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.md,
-    alignItems: 'center',
-    gap: 4,
-  },
-  healthSection: {
-    gap: SPACING.sm,
-  },
-  healthSectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  healthSectionTitle: {
-    color: COLORS.textPrimary,
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  healthSectionMeta: {
-    color: COLORS.greenLight,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  milestonesScroll: {
-    gap: SPACING.sm,
-  },
-  milestoneCard: {
-    width: 176,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.md,
-    gap: 6,
-  },
-  milestoneTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  milestoneTime: {
-    color: COLORS.textMuted,
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  milestoneTitle: {
-    color: COLORS.textPrimary,
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  milestoneDesc: {
-    color: COLORS.textSecondary,
-    fontSize: 11.5,
-    lineHeight: 16,
-    flex: 1,
-  },
-  milestoneBarTrack: {
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    overflow: 'hidden',
-    marginTop: 4,
-  },
-  milestoneBarFill: {
-    height: '100%',
-    borderRadius: 2,
-  },
-  kpiLabel: {
-    color: COLORS.textMuted,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.7,
-  },
-  kpiValue: {
-    color: COLORS.textPrimary,
-    fontSize: 20,
-    fontWeight: '900',
-  },
-  filtersRow: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-  },
-  filterChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: RADII.pill,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  filterChipActive: {
-    backgroundColor: COLORS.greenSoft,
-    borderColor: COLORS.green,
-  },
-  filterText: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  filterTextActive: {
-    color: COLORS.greenLight,
-  },
-  emptyCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.xxl,
-    alignItems: 'center',
-    gap: SPACING.sm,
-  },
-  emptyTitle: {
-    color: COLORS.textPrimary,
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  emptySub: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-    textAlign: 'center',
-    lineHeight: 19,
-  },
-  dayGroup: {
-    gap: SPACING.sm,
-  },
-  dayHeader: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    fontWeight: '800',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
-  dayList: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    overflow: 'hidden',
-  },
-  entryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-    padding: SPACING.md,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  entryIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  entryBody: {
-    flex: 1,
-    gap: 2,
-  },
-  entryTitle: {
-    color: COLORS.textPrimary,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  entrySub: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-  },
-  deleteBtn: {
-    padding: 6,
-  },
-  altSummaryCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-    borderColor: 'rgba(139, 92, 246, 0.35)',
-    padding: SPACING.md,
-  },
-  altSummaryIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: COLORS.purpleSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  altSummaryTitle: {
-    color: COLORS.textPrimary,
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  altSummarySub: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    marginTop: 2,
-  },
-  badgeCard: {
-    width: 146,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.md,
-    gap: 4,
-  },
-  badgeEmoji: {
-    fontSize: 28,
-    marginBottom: 2,
-  },
-  badgeTitle: {
-    color: COLORS.textPrimary,
-    fontSize: 13.5,
-    fontWeight: '800',
-  },
-  badgeDesc: {
-    color: COLORS.textSecondary,
-    fontSize: 11,
-    lineHeight: 15,
-    flex: 1,
-  },
-  badgeProgress: {
-    color: COLORS.textMuted,
-    fontSize: 11,
-    fontWeight: '800',
-    marginTop: 4,
-  },
-  triggersCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.lg,
-    gap: SPACING.md,
-  },
-  triggerRow: {
-    gap: 5,
-  },
-  triggerLabelRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  triggerName: {
-    color: COLORS.textPrimary,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  triggerCount: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  triggerTrack: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    overflow: 'hidden',
-  },
-  triggerFill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACING.md,
-  },
-  shareBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: COLORS.greenSoft,
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.35)',
-    borderRadius: RADII.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  shareBtnText: {
-    color: COLORS.greenLight,
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  periodsGrid: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-  },
-  periodBox: {
-    flex: 1,
-    backgroundColor: COLORS.bg,
-    borderRadius: RADII.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingVertical: 10,
-    paddingHorizontal: 6,
-    alignItems: 'center',
-    gap: 2,
-  },
-  periodBoxPeak: {
-    backgroundColor: COLORS.goldSoft,
-    borderColor: 'rgba(245, 158, 11, 0.45)',
-  },
-  periodEmoji: {
-    fontSize: 18,
-  },
-  periodLabel: {
-    color: COLORS.textPrimary,
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  periodRange: {
-    color: COLORS.textMuted,
-    fontSize: 9.5,
-  },
-  periodPercent: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-    fontWeight: '900',
-    marginTop: 2,
-  },
-  periodTip: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    lineHeight: 17,
-  },
-});
+const createStyles = (colors: ThemeColors, isDark: boolean) =>
+  StyleSheet.create({
+    safeArea: {
+      flex: 1,
+      backgroundColor: colors.bg,
+      overflow: 'hidden',
+    },
+    scrollView: {
+      flex: 1,
+    },
+    scroll: {
+      padding: SPACING.xl,
+      paddingBottom: 40,
+    },
+    innerContainer: {
+      width: '100%',
+      maxWidth: APP_MAX_WIDTH,
+      alignSelf: 'center',
+      gap: SPACING.lg,
+    },
+    shareBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: colors.greenSoft,
+      borderWidth: 1,
+      borderColor: 'rgba(16, 185, 129, 0.35)',
+      borderRadius: RADII.pill,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+    },
+    shareBtnText: {
+      color: colors.greenLight,
+      fontSize: 12,
+      fontWeight: '800',
+    },
+    heroSavingsCard: {
+      backgroundColor: colors.surface,
+      borderRadius: RADII.xl,
+      borderWidth: 1,
+      borderColor: 'rgba(245, 158, 11, 0.35)',
+      padding: SPACING.lg,
+      gap: SPACING.md,
+      ...getCardShadow(isDark),
+    },
+    heroSavingsTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    heroSavingsEyebrow: {
+      color: colors.gold,
+      fontSize: 11,
+      fontWeight: '800',
+      letterSpacing: 1,
+    },
+    heroSavingsValue: {
+      color: colors.textPrimary,
+      fontSize: 30,
+      fontWeight: '900',
+      marginTop: 2,
+    },
+    heroSavingsIcon: {
+      width: 48,
+      height: 48,
+      borderRadius: 15,
+      backgroundColor: colors.goldSoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    equivalentBadge: {
+      alignSelf: 'flex-start',
+      backgroundColor: colors.surfaceGlass,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: RADII.pill,
+    },
+    equivalentText: {
+      color: colors.textPrimary,
+      fontSize: 12.5,
+      fontWeight: '700',
+    },
+    kpiRow: {
+      flexDirection: 'row',
+      gap: SPACING.sm,
+    },
+    kpiBox: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      borderRadius: RADII.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: SPACING.md,
+      alignItems: 'center',
+      gap: 4,
+      ...getCardShadow(isDark),
+    },
+    kpiLabel: {
+      color: colors.textMuted,
+      fontSize: 10,
+      fontWeight: '800',
+      letterSpacing: 0.8,
+    },
+    kpiValue: {
+      color: colors.textPrimary,
+      fontSize: 20,
+      fontWeight: '900',
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: RADII.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: SPACING.lg,
+      gap: SPACING.md,
+      ...getCardShadow(isDark),
+    },
+    sectionBlock: {
+      gap: SPACING.sm,
+    },
+    sectionHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    sectionTitle: {
+      color: colors.textPrimary,
+      fontSize: 16,
+      fontWeight: '800',
+    },
+    sectionMeta: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    periodsGrid: {
+      flexDirection: 'row',
+      gap: SPACING.sm,
+    },
+    periodBox: {
+      flex: 1,
+      backgroundColor: colors.surfaceElevated,
+      borderRadius: RADII.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingVertical: 10,
+      paddingHorizontal: 6,
+      alignItems: 'center',
+      gap: 2,
+    },
+    periodBoxPeak: {
+      backgroundColor: colors.goldSoft,
+      borderColor: 'rgba(245, 158, 11, 0.45)',
+    },
+    periodEmoji: {
+      fontSize: 18,
+    },
+    periodLabel: {
+      color: colors.textPrimary,
+      fontSize: 11,
+      fontWeight: '800',
+    },
+    periodRange: {
+      color: colors.textMuted,
+      fontSize: 9.5,
+    },
+    periodPercent: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      fontWeight: '900',
+      marginTop: 2,
+    },
+    periodTip: {
+      color: colors.textSecondary,
+      fontSize: 12.5,
+      lineHeight: 18,
+    },
+    triggerRow: {
+      gap: 5,
+    },
+    triggerLabelRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    triggerName: {
+      color: colors.textPrimary,
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    triggerCount: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    track: {
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: colors.trackBg,
+      overflow: 'hidden',
+    },
+    trackFill: {
+      height: '100%',
+      borderRadius: 3,
+    },
+    altSummaryCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.md,
+      backgroundColor: colors.surface,
+      borderRadius: RADII.lg,
+      borderWidth: 1,
+      borderColor: 'rgba(139, 92, 246, 0.35)',
+      padding: SPACING.md,
+      ...getCardShadow(isDark),
+    },
+    altSummaryIcon: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      backgroundColor: colors.purpleSoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    altSummaryTitle: {
+      color: colors.textPrimary,
+      fontSize: 14,
+      fontWeight: '800',
+    },
+    altSummarySub: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      marginTop: 2,
+    },
+    healthHeroRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    healthCountPill: {
+      backgroundColor: colors.greenSoft,
+      borderWidth: 1,
+      borderColor: 'rgba(16, 185, 129, 0.35)',
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: RADII.pill,
+    },
+    healthCountText: {
+      color: colors.greenLight,
+      fontSize: 12,
+      fontWeight: '800',
+    },
+    milestoneRowCard: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: SPACING.md,
+      backgroundColor: colors.surface,
+      borderRadius: RADII.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: SPACING.md,
+      ...getCardShadow(isDark),
+    },
+    milestoneIconBox: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    milestoneBody: {
+      flex: 1,
+      gap: 4,
+    },
+    milestoneTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: SPACING.sm,
+    },
+    milestoneTitle: {
+      color: colors.textPrimary,
+      fontSize: 14,
+      fontWeight: '800',
+      flex: 1,
+    },
+    milestoneTime: {
+      color: colors.textMuted,
+      fontSize: 11.5,
+      fontWeight: '800',
+    },
+    milestoneDesc: {
+      color: colors.textSecondary,
+      fontSize: 12.5,
+      lineHeight: 17,
+    },
+    badgesGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: SPACING.sm,
+    },
+    badgeCard: {
+      flexBasis: '48%',
+      flexGrow: 1,
+      maxWidth: '49%',
+      backgroundColor: colors.surface,
+      borderRadius: RADII.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: SPACING.md,
+      gap: 4,
+      ...getCardShadow(isDark),
+    },
+    badgeEmoji: {
+      fontSize: 28,
+      marginBottom: 2,
+    },
+    badgeTitle: {
+      color: colors.textPrimary,
+      fontSize: 13.5,
+      fontWeight: '800',
+    },
+    badgeDesc: {
+      color: colors.textSecondary,
+      fontSize: 11.5,
+      lineHeight: 16,
+      flex: 1,
+    },
+    badgeProgress: {
+      color: colors.textMuted,
+      fontSize: 11,
+      fontWeight: '800',
+      marginTop: 4,
+    },
+    filtersRow: {
+      flexDirection: 'row',
+      gap: SPACING.sm,
+    },
+    filterChip: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: RADII.pill,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    filterChipActive: {
+      backgroundColor: colors.greenSoft,
+      borderColor: colors.green,
+    },
+    filterText: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    filterTextActive: {
+      color: colors.greenLight,
+    },
+    emptyCard: {
+      backgroundColor: colors.surface,
+      borderRadius: RADII.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: SPACING.xxl,
+      alignItems: 'center',
+      gap: SPACING.sm,
+      ...getCardShadow(isDark),
+    },
+    emptyTitle: {
+      color: colors.textPrimary,
+      fontSize: 16,
+      fontWeight: '800',
+    },
+    emptySub: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      textAlign: 'center',
+      lineHeight: 19,
+    },
+    dayGroup: {
+      gap: SPACING.xs,
+    },
+    dayHeader: {
+      color: colors.textMuted,
+      fontSize: 11.5,
+      fontWeight: '800',
+      textTransform: 'uppercase',
+      letterSpacing: 0.8,
+      paddingHorizontal: 2,
+    },
+    dayList: {
+      backgroundColor: colors.surface,
+      borderRadius: RADII.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: SPACING.md,
+      ...getCardShadow(isDark),
+    },
+    entryRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.md,
+      paddingVertical: 12,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    entryIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    entryBody: {
+      flex: 1,
+      gap: 2,
+    },
+    entryTitle: {
+      color: colors.textPrimary,
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    entrySub: {
+      color: colors.textSecondary,
+      fontSize: 12,
+    },
+    deleteBtn: {
+      padding: 6,
+    },
+  });

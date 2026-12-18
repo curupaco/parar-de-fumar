@@ -1,7 +1,7 @@
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-
-import { COLORS, RADII, SPACING } from '../constants/theme';
+import { RADII, SPACING, ThemeColors, getCardShadow } from '@/constants/theme';
+import { useThemedStyles } from '@/context/ThemeContext';
 
 interface ConfirmModalProps {
   visible: boolean;
@@ -24,6 +24,8 @@ export function ConfirmModal({
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
+  const styles = useThemedStyles(createStyles);
+
   return (
     <Modal
       visible={visible}
@@ -74,74 +76,76 @@ export function ConfirmModal({
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(2, 6, 23, 0.78)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: SPACING.lg,
-  },
-  card: {
-    width: '100%',
-    maxWidth: 400,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-    borderColor: COLORS.borderStrong,
-    padding: SPACING.lg,
-    gap: SPACING.md,
-  },
-  title: {
-    color: COLORS.textPrimary,
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  message: {
-    color: COLORS.textSecondary,
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-    marginTop: SPACING.xs,
-  },
-  btn: {
-    flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: SPACING.md,
-    borderRadius: RADII.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cancelBtn: {
-    backgroundColor: COLORS.surfaceElevated,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  confirmBtn: {
-    backgroundColor: COLORS.green,
-  },
-  destructiveBtn: {
-    backgroundColor: COLORS.redSoft,
-    borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.45)',
-  },
-  cancelText: {
-    color: COLORS.textPrimary,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  confirmText: {
-    color: '#052E1C',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  destructiveText: {
-    color: COLORS.redLight,
-  },
-  pressed: {
-    opacity: 0.8,
-  },
-});
+const createStyles = (colors: ThemeColors, isDark: boolean) =>
+  StyleSheet.create({
+    backdrop: {
+      flex: 1,
+      backgroundColor: colors.modalBackdrop,
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: SPACING.lg,
+    },
+    card: {
+      width: '100%',
+      maxWidth: 400,
+      backgroundColor: colors.surface,
+      borderRadius: RADII.lg,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      padding: SPACING.lg,
+      gap: SPACING.md,
+      ...getCardShadow(isDark),
+    },
+    title: {
+      color: colors.textPrimary,
+      fontSize: 18,
+      fontWeight: '800',
+    },
+    message: {
+      color: colors.textSecondary,
+      fontSize: 14,
+      lineHeight: 20,
+    },
+    actions: {
+      flexDirection: 'row',
+      gap: SPACING.sm,
+      marginTop: SPACING.xs,
+    },
+    btn: {
+      flex: 1,
+      paddingVertical: 12,
+      paddingHorizontal: SPACING.md,
+      borderRadius: RADII.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    cancelBtn: {
+      backgroundColor: colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    confirmBtn: {
+      backgroundColor: colors.green,
+    },
+    destructiveBtn: {
+      backgroundColor: colors.redSoft,
+      borderWidth: 1,
+      borderColor: 'rgba(239, 68, 68, 0.45)',
+    },
+    cancelText: {
+      color: colors.textPrimary,
+      fontSize: 14,
+      fontWeight: '600',
+    },
+    confirmText: {
+      color: colors.onGreen,
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    destructiveText: {
+      color: colors.redLight,
+    },
+    pressed: {
+      opacity: 0.82,
+    },
+  });

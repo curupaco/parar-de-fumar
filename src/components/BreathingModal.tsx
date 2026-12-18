@@ -3,7 +3,8 @@ import { Animated, Easing, Modal, Pressable, StyleSheet, Text, View } from 'reac
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { CRAVING_TIPS } from '@/constants/health';
-import { COLORS, RADII, SPACING } from '@/constants/theme';
+import { RADII, SPACING, ThemeColors, getCardShadow } from '@/constants/theme';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { lightTap } from '@/services/haptics';
 
 interface BreathingModalProps {
@@ -14,16 +15,16 @@ interface BreathingModalProps {
 
 const CYCLE_DURATION = 14; // 4s inspire + 4s hold + 6s exhale
 
-function getPhaseInfo(cyclePos: number) {
+function getPhaseInfo(cyclePos: number, colors: ThemeColors) {
   if (cyclePos < 4) {
     return {
       key: 'inhale' as const,
       label: 'Inspire pelo nariz',
       hint: 'Encha o pulmão devagar e com calma',
       remaining: 4 - cyclePos,
-      targetScale: 1.32,
+      targetScale: 1.3,
       durationMs: 3800,
-      color: COLORS.greenLight,
+      color: colors.greenLight,
     };
   }
   if (cyclePos < 8) {
@@ -32,9 +33,9 @@ function getPhaseInfo(cyclePos: number) {
       label: 'Segure suavemente',
       hint: 'Sinta a tensão saindo dos ombros',
       remaining: 8 - cyclePos,
-      targetScale: 1.32,
+      targetScale: 1.3,
       durationMs: 400,
-      color: COLORS.cyan,
+      color: colors.cyan,
     };
   }
   return {
@@ -44,7 +45,7 @@ function getPhaseInfo(cyclePos: number) {
     remaining: 14 - cyclePos,
     targetScale: 0.88,
     durationMs: 5600,
-    color: COLORS.purple,
+    color: colors.purple,
   };
 }
 
@@ -61,16 +62,18 @@ function BreathingSession({
   onComplete,
   onClose,
 }: Omit<BreathingModalProps, 'visible'>) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [tipIndex, setTipIndex] = useState(() =>
     Math.floor(Math.random() * CRAVING_TIPS.length)
   );
   const [orbScale] = useState(() => new Animated.Value(0.88));
-  const [haloOpacity] = useState(() => new Animated.Value(0.35));
+  const [haloOpacity] = useState(() => new Animated.Value(0.32));
 
   const cyclePos = elapsedSeconds % CYCLE_DURATION;
   const cycleNumber = Math.min(4, Math.floor(elapsedSeconds / CYCLE_DURATION) + 1);
-  const phase = getPhaseInfo(cyclePos);
+  const phase = getPhaseInfo(cyclePos, colors);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -99,7 +102,7 @@ function BreathingSession({
         useNativeDriver: true,
       }),
       Animated.timing(haloOpacity, {
-        toValue: phase.key === 'exhale' ? 0.25 : 0.65,
+        toValue: phase.key === 'exhale' ? 0.2 : 0.52,
         duration: phase.durationMs,
         easing: Easing.inOut(Easing.ease),
         useNativeDriver: true,
@@ -109,10 +112,10 @@ function BreathingSession({
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={styles.card}>
+      <Pressable style={styles.backdrop} onPress={onClose}>
+        <Pressable style={styles.card} onPress={() => {}}>
           <Pressable onPress={onClose} style={styles.closeBtn} hitSlop={10}>
-            <Ionicons name="close" size={20} color={COLORS.textSecondary} />
+            <Ionicons name="close" size={20} color={colors.textSecondary} />
           </Pressable>
 
           <View style={styles.pill}>
@@ -121,10 +124,21 @@ function BreathingSession({
             </Text>
           </View>
 
+          <View style={styles.cycleDotsRow}>
+            {[1, 2, 3, 4].map((step) => (
+              <View
+                key={step}
+                style={[
+                  styles.cycleDot,
+                  step <= cycleNumber && { backgroundColor: phase.color },
+                ]}
+              />
+            ))}
+          </View>
+
           <Text style={styles.phaseLabel}>{phase.label}</Text>
           <Text style={styles.phaseHint}>{phase.hint}</Text>
 
-          {/* Animated Breathing Orb */}
           <View style={styles.orbContainer}>
             <Animated.View
               style={[
@@ -149,9 +163,8 @@ function BreathingSession({
             </Animated.View>
           </View>
 
-          {/* Practical Distraction Tip */}
           <View style={styles.tipBox}>
-            <Ionicons name="bulb-outline" size={18} color={COLORS.gold} />
+            <Ionicons name="bulb-outline" size={18} color={colors.gold} />
             <Text style={styles.tipText}>{CRAVING_TIPS[tipIndex]}</Text>
           </View>
 
@@ -173,138 +186,152 @@ function BreathingSession({
           <Pressable onPress={onClose} style={styles.skipBtn}>
             <Text style={styles.skipText}>Fechar</Text>
           </Pressable>
-        </View>
-      </View>
+        </Pressable>
+      </Pressable>
     </Modal>
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(5, 8, 15, 0.9)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: SPACING.xl,
-  },
-  card: {
-    width: '100%',
-    maxWidth: 390,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADII.xl,
-    borderWidth: 1,
-    borderColor: COLORS.borderStrong,
-    padding: SPACING.xxl,
-    alignItems: 'center',
-  },
-  closeBtn: {
-    position: 'absolute',
-    top: SPACING.lg,
-    right: SPACING.lg,
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: COLORS.surfaceElevated,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pill: {
-    backgroundColor: COLORS.cyanSoft,
-    borderWidth: 1,
-    borderColor: 'rgba(6, 182, 212, 0.35)',
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: RADII.pill,
-    marginBottom: SPACING.md,
-  },
-  pillText: {
-    color: COLORS.cyan,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1,
-  },
-  phaseLabel: {
-    color: COLORS.textPrimary,
-    fontSize: 22,
-    fontWeight: '900',
-    textAlign: 'center',
-  },
-  phaseHint: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-    textAlign: 'center',
-    marginTop: 4,
-  },
-  orbContainer: {
-    width: 196,
-    height: 196,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginVertical: SPACING.xl,
-  },
-  orbHalo: {
-    position: 'absolute',
-    width: 136,
-    height: 136,
-    borderRadius: 68,
-  },
-  orbCore: {
-    width: 116,
-    height: 116,
-    borderRadius: 58,
-    backgroundColor: '#0D1526',
-    borderWidth: 2.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  orbSeconds: {
-    color: COLORS.textPrimary,
-    fontSize: 30,
-    fontWeight: '900',
-    fontVariant: ['tabular-nums'],
-  },
-  tipBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    backgroundColor: COLORS.bg,
-    borderRadius: RADII.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.md,
-    marginBottom: SPACING.lg,
-    width: '100%',
-  },
-  tipText: {
-    flex: 1,
-    color: COLORS.textSecondary,
-    fontSize: 12.5,
-    lineHeight: 18,
-  },
-  ctaWrap: {
-    width: '100%',
-  },
-  ctaBtn: {
-    height: 52,
-    borderRadius: RADII.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  ctaText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  skipBtn: {
-    marginTop: SPACING.md,
-    paddingVertical: 6,
-    paddingHorizontal: 16,
-  },
-  skipText: {
-    color: COLORS.textMuted,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-});
+const createStyles = (colors: ThemeColors, isDark: boolean) =>
+  StyleSheet.create({
+    backdrop: {
+      flex: 1,
+      backgroundColor: colors.modalBackdrop,
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: SPACING.xl,
+    },
+    card: {
+      width: '100%',
+      maxWidth: 390,
+      backgroundColor: colors.surface,
+      borderRadius: RADII.xl,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      padding: SPACING.xxl,
+      alignItems: 'center',
+      ...getCardShadow(isDark),
+    },
+    closeBtn: {
+      position: 'absolute',
+      top: SPACING.lg,
+      right: SPACING.lg,
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      backgroundColor: colors.surfaceElevated,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    pill: {
+      backgroundColor: colors.cyanSoft,
+      borderWidth: 1,
+      borderColor: 'rgba(6, 182, 212, 0.35)',
+      paddingHorizontal: 12,
+      paddingVertical: 5,
+      borderRadius: RADII.pill,
+      marginBottom: SPACING.sm,
+    },
+    pillText: {
+      color: colors.cyan,
+      fontSize: 11,
+      fontWeight: '800',
+      letterSpacing: 1,
+    },
+    cycleDotsRow: {
+      flexDirection: 'row',
+      gap: 6,
+      marginBottom: SPACING.md,
+    },
+    cycleDot: {
+      width: 20,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: colors.trackBg,
+    },
+    phaseLabel: {
+      color: colors.textPrimary,
+      fontSize: 22,
+      fontWeight: '900',
+      textAlign: 'center',
+    },
+    phaseHint: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      textAlign: 'center',
+      marginTop: 4,
+    },
+    orbContainer: {
+      width: 192,
+      height: 192,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginVertical: SPACING.lg,
+    },
+    orbHalo: {
+      position: 'absolute',
+      width: 132,
+      height: 132,
+      borderRadius: 66,
+    },
+    orbCore: {
+      width: 112,
+      height: 112,
+      borderRadius: 56,
+      backgroundColor: colors.surface,
+      borderWidth: 2.5,
+      alignItems: 'center',
+      justifyContent: 'center',
+      ...getCardShadow(isDark),
+    },
+    orbSeconds: {
+      color: colors.textPrimary,
+      fontSize: 30,
+      fontWeight: '900',
+      fontVariant: ['tabular-nums'],
+    },
+    tipBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.sm,
+      backgroundColor: colors.bg,
+      borderRadius: RADII.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: SPACING.md,
+      marginBottom: SPACING.lg,
+      width: '100%',
+    },
+    tipText: {
+      flex: 1,
+      color: colors.textSecondary,
+      fontSize: 12.5,
+      lineHeight: 18,
+    },
+    ctaWrap: {
+      width: '100%',
+    },
+    ctaBtn: {
+      height: 52,
+      borderRadius: RADII.lg,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+    },
+    ctaText: {
+      color: '#FFFFFF',
+      fontSize: 15,
+      fontWeight: '800',
+    },
+    skipBtn: {
+      marginTop: SPACING.md,
+      paddingVertical: 6,
+      paddingHorizontal: 16,
+    },
+    skipText: {
+      color: colors.textMuted,
+      fontSize: 13,
+      fontWeight: '700',
+    },
+  });

@@ -15,6 +15,7 @@ export const DEFAULT_PROFILE: UserProfile = {
   alternativesEnabled: false,
   alternativeLabel: 'Alternativo',
   alternativeDailyLimit: 2,
+  themeMode: 'dark',
   onboardingCompleted: false,
   startedAt: Date.now(),
 };

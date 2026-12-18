@@ -12,8 +12,9 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADII, SPACING } from '@/constants/theme';
+import { APP_MAX_WIDTH, RADII, SPACING, ThemeColors } from '@/constants/theme';
 import { SaveSupportItemInput } from '@/context/AppContext';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { lightTap } from '@/services/haptics';
 import { SupportItem, SupportScheduleType, SupportType } from '@/types/app';
 import { hasLateScheduleTime, isBupropionName, isOralMedicationName } from '@/utils/calculations';
@@ -27,7 +28,7 @@ interface SupportItemModalProps {
   onClose: () => void;
 }
 
-const TYPE_META: Record<
+function getTypeMeta(colors: ThemeColors): Record<
   SupportType,
   {
     label: string;
@@ -43,50 +44,52 @@ const TYPE_META: Record<
     dosagePresets: string[];
     placeholder: string;
   }
-> = {
-  patch: {
-    label: 'Patch',
-    icon: 'bandage',
-    color: COLORS.purple,
-    defaultName: 'Adesivo de Nicotina',
-    defaultDosage: '21mg',
-    defaultSchedule: 'fixed_times',
-    defaultTimes: ['08:00'],
-    defaultInterval: 24,
-    defaultReminder: true,
-    nameSuggestions: ['Adesivo de Nicotina', 'Nicorette Patch'],
-    dosagePresets: ['21mg', '14mg', '7mg'],
-    placeholder: 'Ex: Adesivo de Nicotina',
-  },
-  gum: {
-    label: 'Chiclete',
-    icon: 'happy',
-    color: COLORS.gold,
-    defaultName: 'Chiclete de Nicotina',
-    defaultDosage: '2mg',
-    defaultSchedule: 'as_needed',
-    defaultTimes: ['09:00', '14:00', '19:00'],
-    defaultInterval: 2,
-    defaultReminder: false,
-    nameSuggestions: ['Chiclete de Nicotina', 'Pastilha de Nicotina'],
-    dosagePresets: ['2mg', '4mg'],
-    placeholder: 'Ex: Chiclete de Nicotina',
-  },
-  medication: {
-    label: 'Remédio',
-    icon: 'medkit',
-    color: COLORS.cyan,
-    defaultName: 'Bupropiona',
-    defaultDosage: '150mg',
-    defaultSchedule: 'fixed_times',
-    defaultTimes: ['08:00', '16:00'],
-    defaultInterval: 12,
-    defaultReminder: true,
-    nameSuggestions: ['Bupropiona', 'Vareniclina', 'Nortriptilina'],
-    dosagePresets: ['150mg', '1mg', '0,5mg'],
-    placeholder: 'Ex: Bupropiona, Vareniclina',
-  },
-};
+> {
+  return {
+    patch: {
+      label: 'Patch',
+      icon: 'bandage',
+      color: colors.purple,
+      defaultName: 'Adesivo de Nicotina',
+      defaultDosage: '21mg',
+      defaultSchedule: 'fixed_times',
+      defaultTimes: ['08:00'],
+      defaultInterval: 24,
+      defaultReminder: true,
+      nameSuggestions: ['Adesivo de Nicotina', 'Nicorette Patch'],
+      dosagePresets: ['21mg', '14mg', '7mg'],
+      placeholder: 'Ex: Adesivo de Nicotina',
+    },
+    gum: {
+      label: 'Chiclete',
+      icon: 'happy',
+      color: colors.gold,
+      defaultName: 'Chiclete de Nicotina',
+      defaultDosage: '2mg',
+      defaultSchedule: 'as_needed',
+      defaultTimes: ['09:00', '14:00', '19:00'],
+      defaultInterval: 2,
+      defaultReminder: false,
+      nameSuggestions: ['Chiclete de Nicotina', 'Pastilha de Nicotina'],
+      dosagePresets: ['2mg', '4mg'],
+      placeholder: 'Ex: Chiclete de Nicotina',
+    },
+    medication: {
+      label: 'Remédio',
+      icon: 'medkit',
+      color: colors.cyan,
+      defaultName: 'Bupropiona',
+      defaultDosage: '150mg',
+      defaultSchedule: 'fixed_times',
+      defaultTimes: ['08:00', '16:00'],
+      defaultInterval: 12,
+      defaultReminder: true,
+      nameSuggestions: ['Bupropiona', 'Vareniclina', 'Nortriptilina'],
+      dosagePresets: ['150mg', '1mg', '0,5mg'],
+      placeholder: 'Ex: Bupropiona, Vareniclina',
+    },
+  };
+}
 
 const TYPE_ORDER: SupportType[] = ['patch', 'gum', 'medication'];
 const COMMON_TIMES = [
@@ -134,6 +137,9 @@ function SupportItemForm({
   onDelete,
   onClose,
 }: Omit<SupportItemModalProps, 'visible'>) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const TYPE_META = getTypeMeta(colors);
   const startType: SupportType = editingItem?.type ?? initialType ?? 'patch';
   const startMeta = TYPE_META[startType];
 
@@ -250,13 +256,15 @@ function SupportItemForm({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.backdrop}
       >
+        <Pressable style={styles.backdropDismiss} onPress={onClose} />
         <View style={styles.sheet}>
+          <View style={styles.dragHandle} />
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle}>
               {editingItem ? 'Editar apoio' : 'Adicionar apoio'}
             </Text>
             <Pressable onPress={onClose} style={styles.closeBtn} hitSlop={10}>
-              <Ionicons name="close" size={20} color={COLORS.textSecondary} />
+              <Ionicons name="close" size={20} color={colors.textSecondary} />
             </Pressable>
           </View>
 
@@ -297,12 +305,12 @@ function SupportItemForm({
                       <Ionicons
                         name={opt.icon}
                         size={18}
-                        color={selected ? opt.color : COLORS.textSecondary}
+                        color={selected ? opt.color : colors.textSecondary}
                       />
                       <Text
                         style={[
                           styles.typePillText,
-                          selected && { color: COLORS.textPrimary },
+                          selected && { color: colors.textPrimary },
                         ]}
                       >
                         {opt.label}
@@ -330,7 +338,7 @@ function SupportItemForm({
                   }
                 }}
                 placeholder={activeMeta.placeholder}
-                placeholderTextColor={COLORS.textMuted}
+                placeholderTextColor={colors.textMuted}
                 style={styles.input}
               />
               {nameError ? <Text style={styles.errorText}>{nameError}</Text> : null}
@@ -380,7 +388,7 @@ function SupportItemForm({
                   value={dosage}
                   onChangeText={setDosage}
                   placeholder="Outra"
-                  placeholderTextColor={COLORS.textMuted}
+                  placeholderTextColor={colors.textMuted}
                   style={styles.inlineDosageInput}
                 />
               </View>
@@ -463,7 +471,7 @@ function SupportItemForm({
 
               {scheduleType === 'as_needed' ? (
                 <View style={styles.asNeededBox}>
-                  <Ionicons name="flash-outline" size={18} color={COLORS.gold} />
+                  <Ionicons name="flash-outline" size={18} color={colors.gold} />
                   <Text style={styles.asNeededText}>
                     Sem horário fixo — registre com 1 toque sempre que bater a fissura.
                   </Text>
@@ -508,7 +516,7 @@ function SupportItemForm({
                       onPress={() => setShowCustomTime(true)}
                       style={styles.customToggleBtn}
                     >
-                      <Ionicons name="add-circle-outline" size={16} color={COLORS.cyan} />
+                      <Ionicons name="add-circle-outline" size={16} color={colors.cyan} />
                       <Text style={styles.customToggleText}>Outro horário</Text>
                     </Pressable>
                   ) : (
@@ -518,7 +526,7 @@ function SupportItemForm({
                           onPress={() => setCustomHour((h) => (h + 23) % 24)}
                           style={styles.miniBtn}
                         >
-                          <Ionicons name="remove" size={16} color={COLORS.textPrimary} />
+                          <Ionicons name="remove" size={16} color={colors.textPrimary} />
                         </Pressable>
                         <Text style={styles.miniVal}>
                           {String(customHour).padStart(2, '0')}h
@@ -527,7 +535,7 @@ function SupportItemForm({
                           onPress={() => setCustomHour((h) => (h + 1) % 24)}
                           style={styles.miniBtn}
                         >
-                          <Ionicons name="add" size={16} color={COLORS.textPrimary} />
+                          <Ionicons name="add" size={16} color={colors.textPrimary} />
                         </Pressable>
                       </View>
 
@@ -536,7 +544,7 @@ function SupportItemForm({
                           onPress={() => setCustomMinute((m) => (m + 45) % 60)}
                           style={styles.miniBtn}
                         >
-                          <Ionicons name="remove" size={16} color={COLORS.textPrimary} />
+                          <Ionicons name="remove" size={16} color={colors.textPrimary} />
                         </Pressable>
                         <Text style={styles.miniVal}>
                           {String(customMinute).padStart(2, '0')}m
@@ -545,7 +553,7 @@ function SupportItemForm({
                           onPress={() => setCustomMinute((m) => (m + 15) % 60)}
                           style={styles.miniBtn}
                         >
-                          <Ionicons name="add" size={16} color={COLORS.textPrimary} />
+                          <Ionicons name="add" size={16} color={colors.textPrimary} />
                         </Pressable>
                       </View>
 
@@ -588,14 +596,14 @@ function SupportItemForm({
                         onPress={() => setIntervalHours((h) => Math.max(1, h - 1))}
                         style={styles.miniBtn}
                       >
-                        <Ionicons name="remove" size={16} color={COLORS.textPrimary} />
+                        <Ionicons name="remove" size={16} color={colors.textPrimary} />
                       </Pressable>
                       <Text style={styles.intervalValue}>{intervalHours}h</Text>
                       <Pressable
                         onPress={() => setIntervalHours((h) => Math.min(48, h + 1))}
                         style={styles.miniBtn}
                       >
-                        <Ionicons name="add" size={16} color={COLORS.textPrimary} />
+                        <Ionicons name="add" size={16} color={colors.textPrimary} />
                       </Pressable>
                     </View>
                   </View>
@@ -604,7 +612,7 @@ function SupportItemForm({
 
               {showBupropionWarning ? (
                 <View style={styles.warningBanner}>
-                  <Ionicons name="moon-outline" size={18} color={COLORS.gold} />
+                  <Ionicons name="moon-outline" size={18} color={colors.gold} />
                   <Text style={styles.warningText}>
                     Atenção com o sono: não é recomendado tomar Bupropiona após as 18h, pois pode causar dificuldade para dormir. Se possível, prefira horários mais cedo.
                   </Text>
@@ -624,8 +632,8 @@ function SupportItemForm({
                 <Switch
                   value={reminderEnabled}
                   onValueChange={setReminderEnabled}
-                  trackColor={{ false: '#334155', true: COLORS.greenDark }}
-                  thumbColor={reminderEnabled ? COLORS.greenLight : '#94A3B8'}
+                  trackColor={{ false: colors.trackBg, true: colors.greenDark }}
+                  thumbColor={reminderEnabled ? colors.greenLight : colors.textMuted}
                 />
               </View>
             ) : null}
@@ -636,7 +644,7 @@ function SupportItemForm({
                 onPress={() => setShowNotes(true)}
                 style={styles.customToggleBtn}
               >
-                <Ionicons name="document-text-outline" size={16} color={COLORS.textSecondary} />
+                <Ionicons name="document-text-outline" size={16} color={colors.textSecondary} />
                 <Text style={styles.notesToggleText}>Adicionar observação (opcional)</Text>
               </Pressable>
             ) : (
@@ -644,7 +652,7 @@ function SupportItemForm({
                 value={notes}
                 onChangeText={setNotes}
                 placeholder="Ex: Aplicar em pele limpa e seca"
-                placeholderTextColor={COLORS.textMuted}
+                placeholderTextColor={colors.textMuted}
                 style={styles.input}
               />
             )}
@@ -678,7 +686,7 @@ function SupportItemForm({
                 </View>
               ) : (
                 <Pressable onPress={handleConfirmDelete} style={styles.deleteBtn}>
-                  <Ionicons name="trash-outline" size={16} color={COLORS.redLight} />
+                  <Ionicons name="trash-outline" size={16} color={colors.redLight} />
                   <Text style={styles.deleteBtnText}>Excluir este item</Text>
                 </Pressable>
               )
@@ -690,20 +698,39 @@ function SupportItemForm({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(5, 8, 15, 0.8)',
+    backgroundColor: colors.modalBackdrop,
     justifyContent: 'flex-end',
+    alignItems: 'center',
+  },
+  backdropDismiss: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
   },
   sheet: {
-    backgroundColor: COLORS.surface,
+    width: '100%',
+    maxWidth: APP_MAX_WIDTH,
+    backgroundColor: colors.surface,
     borderTopLeftRadius: RADII.xl,
     borderTopRightRadius: RADII.xl,
     borderTopWidth: 1,
-    borderColor: COLORS.borderStrong,
+    borderColor: colors.borderStrong,
     maxHeight: '90%',
-    paddingTop: SPACING.lg,
+    paddingTop: SPACING.sm,
+  },
+  dragHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.borderStrong,
+    alignSelf: 'center',
+    marginBottom: SPACING.sm,
   },
   sheetHeader: {
     flexDirection: 'row',
@@ -712,10 +739,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.xl,
     paddingBottom: SPACING.md,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    borderBottomColor: colors.border,
   },
   sheetTitle: {
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
     fontSize: 18,
     fontWeight: '800',
   },
@@ -723,7 +750,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: COLORS.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -741,15 +768,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     alignSelf: 'flex-start',
-    backgroundColor: COLORS.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
-    borderColor: COLORS.borderStrong,
+    borderColor: colors.borderStrong,
     borderRadius: RADII.pill,
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
   lockedTypeText: {
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
     fontSize: 13,
     fontWeight: '700',
   },
@@ -761,12 +788,12 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 12,
     borderRadius: RADII.md,
-    backgroundColor: COLORS.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border,
   },
   typePillText: {
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
     fontSize: 13,
     fontWeight: '700',
   },
@@ -774,24 +801,24 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   fieldLabel: {
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
     fontSize: 12,
     fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 0.7,
   },
   input: {
-    backgroundColor: COLORS.bg,
+    backgroundColor: colors.bg,
     borderWidth: 1,
-    borderColor: COLORS.borderStrong,
+    borderColor: colors.borderStrong,
     borderRadius: RADII.md,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
     fontSize: 15,
   },
   errorText: {
-    color: COLORS.redLight,
+    color: colors.redLight,
     fontSize: 12,
     fontWeight: '600',
   },
@@ -805,43 +832,43 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: RADII.pill,
-    backgroundColor: COLORS.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border,
   },
   chipActive: {
-    backgroundColor: COLORS.greenSoft,
-    borderColor: COLORS.green,
+    backgroundColor: colors.greenSoft,
+    borderColor: colors.green,
   },
   chipText: {
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
     fontSize: 13,
     fontWeight: '600',
   },
   chipTextActive: {
-    color: COLORS.greenLight,
+    color: colors.greenLight,
     fontWeight: '700',
   },
   inlineDosageInput: {
     minWidth: 78,
-    backgroundColor: COLORS.bg,
+    backgroundColor: colors.bg,
     borderWidth: 1,
-    borderColor: COLORS.borderStrong,
+    borderColor: colors.borderStrong,
     borderRadius: RADII.pill,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
     fontSize: 13,
     fontWeight: '600',
     textAlign: 'center',
   },
   segmentRow: {
     flexDirection: 'row',
-    backgroundColor: COLORS.bg,
+    backgroundColor: colors.bg,
     borderRadius: RADII.md,
     padding: 4,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border,
   },
   segmentBtn: {
     flex: 1,
@@ -850,21 +877,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   segmentBtnActive: {
-    backgroundColor: COLORS.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
   },
   segmentText: {
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
     fontSize: 12,
     fontWeight: '700',
   },
   segmentTextActive: {
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
   },
   asNeededBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
-    backgroundColor: COLORS.bg,
+    backgroundColor: colors.bg,
     borderRadius: RADII.md,
     borderWidth: 1,
     borderColor: 'rgba(245, 158, 11, 0.3)',
@@ -872,7 +899,7 @@ const styles = StyleSheet.create({
   },
   asNeededText: {
     flex: 1,
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
     fontSize: 12.5,
     lineHeight: 18,
   },
@@ -880,7 +907,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
-    backgroundColor: COLORS.goldSoft,
+    backgroundColor: colors.goldSoft,
     borderRadius: RADII.md,
     borderWidth: 1,
     borderColor: 'rgba(245, 158, 11, 0.4)',
@@ -888,16 +915,16 @@ const styles = StyleSheet.create({
   },
   warningText: {
     flex: 1,
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
     fontSize: 12,
     lineHeight: 17,
     fontWeight: '600',
   },
   scheduleBox: {
-    backgroundColor: COLORS.bg,
+    backgroundColor: colors.bg,
     borderRadius: RADII.md,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border,
     padding: SPACING.md,
     gap: SPACING.md,
   },
@@ -910,21 +937,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 8,
     borderRadius: RADII.md,
-    backgroundColor: COLORS.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border,
   },
   timePillActive: {
-    backgroundColor: COLORS.greenSoft,
-    borderColor: COLORS.green,
+    backgroundColor: colors.greenSoft,
+    borderColor: colors.green,
   },
   timePillText: {
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
     fontSize: 13,
     fontWeight: '700',
   },
   timePillTextActive: {
-    color: COLORS.greenLight,
+    color: colors.greenLight,
   },
   customToggleBtn: {
     flexDirection: 'row',
@@ -934,12 +961,12 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   customToggleText: {
-    color: COLORS.cyan,
+    color: colors.cyan,
     fontSize: 13,
     fontWeight: '700',
   },
   notesToggleText: {
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
     fontSize: 13,
     fontWeight: '600',
   },
@@ -958,25 +985,25 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 8,
-    backgroundColor: COLORS.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
   },
   miniVal: {
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
     fontSize: 14,
     fontWeight: '800',
     minWidth: 32,
     textAlign: 'center',
   },
   confirmTimeBtn: {
-    backgroundColor: COLORS.cyan,
+    backgroundColor: colors.cyan,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: RADII.md,
   },
   confirmTimeText: {
-    color: '#090D16',
+    color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '800',
   },
@@ -986,12 +1013,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   intervalLabel: {
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
     fontSize: 13,
     fontWeight: '600',
   },
   intervalValue: {
-    color: COLORS.greenLight,
+    color: colors.greenLight,
     fontSize: 16,
     fontWeight: '800',
     minWidth: 36,
@@ -1001,24 +1028,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
-    backgroundColor: COLORS.bg,
+    backgroundColor: colors.bg,
     borderRadius: RADII.md,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border,
     padding: SPACING.md,
   },
   switchTitle: {
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
     fontSize: 14,
     fontWeight: '700',
   },
   switchSub: {
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
     fontSize: 12,
     marginTop: 2,
   },
   saveBtn: {
-    backgroundColor: COLORS.green,
+    backgroundColor: colors.green,
     borderRadius: RADII.lg,
     height: 52,
     alignItems: 'center',
@@ -1037,12 +1064,12 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   deleteBtnText: {
-    color: COLORS.redLight,
+    color: colors.redLight,
     fontSize: 14,
     fontWeight: '700',
   },
   confirmDeleteBox: {
-    backgroundColor: COLORS.redSoft,
+    backgroundColor: colors.redSoft,
     borderRadius: RADII.md,
     borderWidth: 1,
     borderColor: 'rgba(239, 68, 68, 0.35)',
@@ -1050,7 +1077,7 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   confirmDeleteTitle: {
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
     fontSize: 13.5,
     fontWeight: '700',
     textAlign: 'center',
@@ -1066,15 +1093,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   cancelDeleteBtn: {
-    backgroundColor: COLORS.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border,
   },
   doDeleteBtn: {
-    backgroundColor: COLORS.red,
+    backgroundColor: colors.red,
   },
   cancelDeleteText: {
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
     fontSize: 13,
     fontWeight: '600',
   },

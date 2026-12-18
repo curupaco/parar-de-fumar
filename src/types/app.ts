@@ -1,3 +1,5 @@
+export type ThemeMode = 'dark' | 'light';
+
 export type CigaretteLogKind = 'on_time' | 'slip';
 
 export type ResistanceReason = 'cooldown' | 'daily_limit';
@@ -26,6 +28,7 @@ export interface UserProfile {
   alternativeLabel: string;
   alternativeDailyLimit: number;
   stepDownDismissedUntil?: number;
+  themeMode?: ThemeMode;
   onboardingCompleted: boolean;
   startedAt: number;
 }
